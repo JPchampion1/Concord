@@ -121,6 +121,9 @@ button{cursor:pointer;border:0}
 /* ---------- CONVITE POR LINK ---------- */
 .tx a{color:var(--brand);text-decoration:none}
 .tx a:hover{text-decoration:underline}
+.yt{margin-top:8px;width:100%;max-width:432px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000}
+.yt.short{aspect-ratio:9/16;max-width:260px}
+.yt iframe{width:100%;height:100%;border:0;display:block}
 .inv{margin-top:8px;max-width:432px;padding:16px;border:1px solid #232428;border-radius:8px;background:var(--bg2)}
 .md .inv{margin:0 0 4px;background:var(--bg3);max-width:none}
 .inv .invh{margin-bottom:12px;font-size:12px;font-weight:700;color:var(--mut)}
@@ -1321,16 +1324,41 @@ async function resolveInvite(code){
   return{sid:code,cid:null,role:null};
 }
 
+// extrai {id,start,short} de links do YouTube (watch, youtu.be, shorts, embed, live)
+function ytInfo(u){
+  try{
+    const x=new URL(u),h=x.hostname.replace(/^(www|m|music)\./,'');let id=null,short=false;
+    if(h==='youtu.be')id=x.pathname.slice(1).split('/')[0];
+    else if(h==='youtube.com'||h==='youtube-nocookie.com'){
+      const m=x.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]{11})/);
+      if(m){id=m[2];short=m[1]==='shorts'}
+      else if(x.pathname==='/watch')id=x.searchParams.get('v');
+    }
+    if(!id||!/^[\w-]{11}$/.test(id))return null;
+    let start=0;const t=x.searchParams.get('t')||x.searchParams.get('start');
+    if(t){const m=t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);if(m)start=(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)}
+    return {id,start,short};
+  }catch{return null}
+}
+function ytBox(v){
+  const b=el('div','yt'+(v.short?' short':'')),f=document.createElement('iframe');
+  f.src='https://www.youtube-nocookie.com/embed/'+v.id+(v.start?'?start='+v.start:'');
+  f.title='Vídeo do YouTube';f.loading='lazy';f.allowFullscreen=true;
+  f.allow='accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  f.referrerPolicy='strict-origin-when-cross-origin';
+  b.append(f);return b;
+}
 function richText(text){
-  const d=el('div','tx');let i=0,inv=null;
+  const d=el('div','tx');let i=0,inv=null,yt=null;
   for(const m of text.matchAll(/https?:\/\/[^\s<>]+/g)){
     d.append(document.createTextNode(text.slice(i,m.index)));
     const a=el('a','',m[0]);a.href=m[0];d.append(a);
     i=m.index+m[0].length;
     if(!inv){try{const k=new URL(m[0]).searchParams.get('convite');if(k&&KEY.test(k))inv=k}catch{}}
+    if(!yt)yt=ytInfo(m[0]);
   }
   d.append(document.createTextNode(text.slice(i)));
-  return [d,inv];
+  return [d,inv,yt];
 }
 
 function inviteCard(code,head=true){
@@ -1378,7 +1406,7 @@ function addMsg(m,quiet){
   const bd=el('div','bd');
   if(m.rp){const r=el('div','rp');r.append(el('b','','@'+String(m.rp.name||'?').slice(0,40)),el('span','',String(m.rp.t||'').slice(0,100)));r.onclick=()=>jumpTo(m.rp.id);bd.append(r)}
   if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;const rc=cur.sid?roleColor(cur.sid,m.uid):'';if(rc)nb.style.color=rc;h.append(nb,el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
-  const [tx,inv]=richText(m.text||'');if(m.text){mentify(tx,m);bd.append(tx);tw(tx);if(onlyEmoji(m.text))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(m.img)bd.append(picBox(m));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
+  const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);bd.append(tx);tw(tx);if(onlyEmoji(m.text))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.img)bd.append(picBox(m));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
   row.append(bd);
   if(m.id){
     const tb=el('div','mt'),rb=ib('','reply');rb.title='Responder';rb.onclick=e=>{e.stopPropagation();setReply(m)};for(const e of [...QR,rxRand(m.id)]){const q=el('button','qr',e);q.type='button';q.title='Reagir com '+e;q.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};tb.append(q)}
