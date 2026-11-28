@@ -1029,7 +1029,7 @@ async function requestTo(uid){
   if(friendList[uid])throw 'Vocês já são amigos.';
   if(reqList[uid]){await acceptRequest(uid);return 'accepted'}
   if((await get(ref(db,'users/'+uid+'/allowRequests'))).val()===false)throw 'Essa pessoa não aceita pedidos de amizade.';
-  await set(ref(db,'friendRequests/'+uid+'/'+me.uid),{name:myName(),username:myUser,ts:Date.now()});
+  await set(ref(db,'friendRequests/'+uid+'/'+me.uid),{name:myName(),username:myUser,ts:nowTs()});
   return 'sent';
 }
 async function acceptRequest(uid){
@@ -1123,7 +1123,7 @@ async function inviteView(){
   const getCode=()=>{
     if(code)return Promise.resolve(code);
     if(pending)return pending;
-    const o={sid,by:me.uid,ts:Date.now()};
+    const o={sid,by:me.uid,ts:nowTs()};
     if(chSel.value)o.cid=chSel.value;
     if(canRole&&roleSel.value)o.role=roleSel.value;
     const k=push(ref(db,'invites')).key;
@@ -1143,7 +1143,7 @@ async function inviteView(){
     let c;try{c=await getCode()}catch{b.disabled=false;b.textContent='Enviar';return noInvite()}
     try{
       const id=t.kind==='u'?(await ensureDm({uid:t.uid,name:t.name})).id:t.id;
-      await set(push(ref(db,'dmMessages/'+id)),{uid:me.uid,name:myName(),text:linkOf(c),ts:Date.now()});
+      await set(push(ref(db,'dmMessages/'+id)),{uid:me.uid,name:myName(),text:linkOf(c),ts:nowTs()});
       b.textContent='Enviado';b.classList.add('done');
     }catch{b.disabled=false;b.textContent='Tentar de novo'}
   };
@@ -1412,13 +1412,29 @@ function inviteModal(code){
   showModal(d);
 }
 
+/* ---------- Ordem e horário das mensagens ---------- */
+// O relógio do aparelho pode estar errado. Usamos o horário do servidor para gravar e,
+// para exibir/agrupar, o horário embutido no ID da mensagem (o ID do Firebase já é gerado
+// com hora do servidor), assim mensagens antigas com relógio errado também ficam certas.
+let srvOff=0;
+onValue(ref(db,'.info/serverTimeOffset'),s=>{srvOff=s.val()||0});
+function nowTs(){return Date.now()+srvOff}
+const PUSH_CHARS='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+function keyTs(id){
+  if(!id||id.length<20)return 0;
+  let t=0;for(let i=0;i<8;i++){const k=PUSH_CHARS.indexOf(id[i]);if(k<0)return 0;t=t*64+k}
+  return t>1.4e12&&t<4.1e12?t:0;
+}
+const msgTime=m=>keyTs(m.id)||m.ts||Date.now();
+const byKey=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
+
 /* ---------- Mensagens ---------- */
 function addMsg(m,quiet){
   msgList.push(m);
   const box=$('msgs'),em=$('emptyMsg');if(em)em.remove();
   const stick=box.scrollHeight-box.scrollTop-box.clientHeight<120;
-  const d=new Date(m.ts||Date.now()),hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-  const grouped=!m.rp&&last&&last.uid===m.uid&&m.ts-last.ts<300000;
+  const d=new Date(msgTime(m)),hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const grouped=!m.rp&&last&&last.uid===m.uid&&msgTime(m)-msgTime(last)<300000;
   const row=el('div','m'+(grouped?'':' first'));row.dataset.id=m.id||'';
   if(m.uid!==me.uid&&(m.ev==='everyone'||(m.ev==='here'&&myStatus!=='offline')||(m.mn&&m.mn[me.uid])))row.classList.add('ment');
   const open=()=>profileView(m.uid);
@@ -1457,7 +1473,7 @@ $('form').onsubmit=async ev=>{
 /* ---------- Imagens (base64 no Realtime Database) ---------- */
 const msgPath=()=>cur.dm?'dmMessages/'+cur.dm:'messages/'+cur.sid+'/'+cur.cid;
 const post=o=>{if(!canPost()){toast('Você não tem permissão para enviar mensagens aqui.');return Promise.reject(new Error('perm'))}const rp=replyTo;if(rp){replyTo=null;hideReply()}
-  return set(push(ref(db,msgPath())),{uid:me.uid,name:myName(),text:'',ts:Date.now(),...(rp?{rp}:{}),...o})};
+  return set(push(ref(db,msgPath())),{uid:me.uid,name:myName(),text:'',ts:nowTs(),...(rp?{rp}:{}),...o})};
 async function sendImage(file,caption){
   if(!file||!file.type.startsWith('image/')||!(cur.cid||cur.dm))return;
   const btn=$('attach');btn.disabled=true;
@@ -2425,7 +2441,8 @@ $('msgIn').addEventListener('keydown',e=>{
 function listenMsgs(q){
   const a=onChildAdded(q,s=>{
     const m={...s.val(),id:s.key};
-    if(msgList.length&&(m.ts||0)<(msgList[msgList.length-1].ts||0)){msgList.push(m);msgList.sort((x,y)=>(x.ts||0)-(y.ts||0));redraw()} // mensagem antiga entrou na janela
+    const lm=msgList[msgList.length-1];
+    if(lm&&m.id<lm.id){msgList.push(m);msgList.sort(byKey);redraw()} // chegou fora de ordem: reordena pelo ID
     else addMsg(m);
   });
   const b=onChildRemoved(q,s=>{msgList=msgList.filter(x=>x.id!==s.key);redraw()});
