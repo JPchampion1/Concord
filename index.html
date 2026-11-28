@@ -2114,13 +2114,15 @@ function srvProfile(c,sid){
     try{
       let icon=d.icon;
       if(iconFile){
-        let r=await shrink(iconFile,512,.8,false);if(r.url.length>380000)r=await shrink(iconFile,320,.7,false);
+        let r=await shrink(iconFile,512,.8,false);if(r.url.length>380000)r=await shrink(iconFile,320,.7,false);if(r.url.length>400000)r=await shrink(iconFile,192,.6,false);
         icon=push(ref(db,'images')).key;await set(ref(db,'images/'+icon),r.url);imgCache[icon]=r.url;
       }
       const traits=d.traits.filter(t=>t.t.trim()).map(t=>({e:(t.e||'😊').slice(0,4),t:t.t.trim().slice(0,24)}));
       await update(ref(db,'servers/'+sid),{name:name.slice(0,32),icon:icon||null,banner:d.banner,traits:traits.length?traits:null});
       toast('Alterações salvas.');openServerSettings(sid,'perfil');
-    }catch{toast('Não foi possível salvar. Confira as regras do banco de dados.');sv.disabled=false}
+    }catch(e){console.error('[srvProfile] erro ao salvar:',e);
+      const perm=e&&(e.code==='PERMISSION_DENIED'||/permission[_ ]denied/i.test(e.message||''));
+      toast(perm?'Sem permissão no banco de dados. Publique as regras novas no Firebase.':'Não foi possível salvar: '+((e&&e.message)||e));sv.disabled=false}
   },'pri');
   bar.append(el('span','','Cuidado — você tem alterações não salvas!'),btn('Redefinir',()=>openServerSettings(sid,'perfil'),'lnk'),sv);
   wrap.append(left,pv);c.append(wrap,bar);pvDraw();
