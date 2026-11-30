@@ -2352,7 +2352,8 @@ function fillUnames(){
     get(ref(db,'users/'+uid+'/username')).then(s=>{uname[uid]=s.val()||''}).catch(()=>{});
   }
 }
-const menCtx=()=>!!(cur.sid&&cur.cid)||!!(cur.dm&&dmList[cur.dm]&&dmList[cur.dm].group);
+const menCtx=()=>!!(cur.sid&&cur.cid)||!!cur.dm; // servidores e todas as DMs (1:1 e grupos)
+const menAll=()=>!!(cur.sid&&cur.cid)||!!(cur.dm&&dmList[cur.dm]&&dmList[cur.dm].group); // @everyone/@here só onde há mais de 2 pessoas
 const MEN_RE=/(^|\s)@([\p{L}\p{N}_.]+)/gu,ALL=['everyone','here'];
 function mentionData(text){
   if(!menCtx())return{};
@@ -2360,6 +2361,7 @@ function mentionData(text){
   const mn={};let ev='';
   for(const t of text.matchAll(MEN_RE)){
     let k=t[2].toLowerCase();if(!byU[k]&&!ALL.includes(k))k=k.replace(/\.+$/,'');
+    if(ALL.includes(k)&&!menAll())continue;
     if(k==='everyone')ev='everyone';else if(k==='here'){if(!ev)ev='here'}else if(byU[k])mn[byU[k]]=uname[byU[k]];
   }
   return {...(Object.keys(mn).length?{mn}:{}),...(ev?{ev}:{})};
@@ -2389,7 +2391,7 @@ const mpop=$('mpop'),men={open:false,list:[],i:0,q:'',from:0};
 function closeMen(){men.open=false;mpop.classList.remove('on');mpop.innerHTML=''}
 function menCandidates(q){
   const n=norm(q),out=[];
-  for(const [k,d] of [['everyone','Notifica todos os membros'],['here','Notifica só quem está online']])if(k.startsWith(n))out.push({k,d});
+  if(menAll())for(const [k,d] of [['everyone','Notifica todos os membros'],['here','Notifica só quem está online']])if(k.startsWith(n))out.push({k,d});
   const sw=x=>norm(x.u).startsWith(n)||norm(x.name).startsWith(n);
   const mem=Object.entries(members).map(([uid,m])=>({uid,name:m.name||'?',u:uname[uid]||''}))
     .filter(x=>x.u&&(!n||norm(x.u).includes(n)||norm(x.name).includes(n)))
