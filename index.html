@@ -1436,7 +1436,7 @@ function addMsg(m,quiet){
   const d=new Date(msgTime(m)),hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   const grouped=!m.rp&&last&&last.uid===m.uid&&msgTime(m)-msgTime(last)<300000;
   const row=el('div','m'+(grouped?'':' first'));row.dataset.id=m.id||'';
-  if(m.uid!==me.uid&&(m.ev==='everyone'||(m.ev==='here'&&myStatus!=='offline')||(m.mn&&m.mn[me.uid])))row.classList.add('ment');
+  if(m.uid!==me.uid&&(m.ev==='everyone'||(m.ev==='here'&&myStatus!=='offline')||(m.mn&&m.mn[me.uid])||(m.mr&&cur.sid&&myRoles(cur.sid,me.uid).some(r=>m.mr[r]))))row.classList.add('ment');
   const open=()=>profileView(m.uid);
   if(grouped){row.append(el('div','sp',hm))}else{const av=avatar(m.name,m.uid);av.classList.add('lk');av.onclick=open;row.append(av)}
   const bd=el('div','bd');
@@ -2355,33 +2355,42 @@ function fillUnames(){
 const menCtx=()=>!!(cur.sid&&cur.cid)||!!cur.dm; // servidores e todas as DMs (1:1 e grupos)
 const menAll=()=>!!(cur.sid&&cur.cid)||!!(cur.dm&&dmList[cur.dm]&&dmList[cur.dm].group); // @everyone/@here só onde há mais de 2 pessoas
 const MEN_RE=/(^|\s)@([\p{L}\p{N}_.]+)/gu,ALL=['everyone','here'];
+// Cargos: @NomeDoCargo (espaços viram _). Só em servidores.
+const rslug=n=>String(n||'').trim().toLowerCase().replace(/\s+/g,'_').replace(/[^\p{L}\p{N}_.]/gu,'');
+const menRoles=()=>cur.sid?Object.entries(((srvMeta[cur.sid]||{}).roles)||{}).filter(([k,r])=>k!=='everyone'&&r&&r.name):[];
+const okCol=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 function mentionData(text){
   if(!menCtx())return{};
   const byU={};for(const uid of Object.keys(members))if(uname[uid])byU[uname[uid].toLowerCase()]=uid;
-  const mn={};let ev='';
+  const byR={};for(const [rid,r] of menRoles()){const sl=rslug(r.name);if(sl&&!byR[sl])byR[sl]=rid}
+  const mn={},mr={};let ev='';
   for(const t of text.matchAll(MEN_RE)){
-    let k=t[2].toLowerCase();if(!byU[k]&&!ALL.includes(k))k=k.replace(/\.+$/,'');
+    let k=t[2].toLowerCase();if(!byU[k]&&!byR[k]&&!ALL.includes(k))k=k.replace(/\.+$/,'');
     if(ALL.includes(k)&&!menAll())continue;
     if(k==='everyone')ev='everyone';else if(k==='here'){if(!ev)ev='here'}else if(byU[k])mn[byU[k]]=uname[byU[k]];
+    else if(byR[k])mr[byR[k]]=String(srvMeta[cur.sid].roles[byR[k]].name).slice(0,60);
   }
-  return {...(Object.keys(mn).length?{mn}:{}),...(ev?{ev}:{})};
+  return {...(Object.keys(mn).length?{mn}:{}),...(Object.keys(mr).length?{mr}:{}),...(ev?{ev}:{})};
 }
 function mentify(tx,m){
   const mn=m.mn||{},byU={};
   for(const [uid,u] of Object.entries(mn))byU[u.toLowerCase()]=uid;
+  const mr=m.mr||{},byR={};for(const [rid,n] of Object.entries(mr))byR[rslug(n)]=rid;
   for(const node of [...tx.childNodes]){
     if(node.nodeType!==3)continue;
     const t=node.textContent,re=new RegExp(MEN_RE.source,'gu');let i=0,frag=null,x;
     while((x=re.exec(t))){
       let tok=x[2],k=tok.toLowerCase();
-      if(!byU[k]&&!ALL.includes(k)){const k2=k.replace(/\.+$/,'');if(byU[k2]||ALL.includes(k2)){tok=tok.slice(0,k2.length);k=k2}}
-      const uid=byU[k],all=ALL.includes(k);
-      if(!uid&&!(all&&m.ev))continue;
+      if(!byU[k]&&!byR[k]&&!ALL.includes(k)){const k2=k.replace(/\.+$/,'');if(byU[k2]||byR[k2]||ALL.includes(k2)){tok=tok.slice(0,k2.length);k=k2}}
+      const uid=byU[k],all=ALL.includes(k),rid=(!uid&&!all)?byR[k]:null;
+      if(!uid&&!rid&&!(all&&m.ev))continue;
       frag=frag||document.createDocumentFragment();
       const start=x.index+x[1].length;
       frag.append(t.slice(i,start));
-      const sp=el('span','mention','@'+(uid?((members[uid]&&members[uid].name)||mn[uid]):k));
+      const live=rid?(((srvMeta[cur.sid]||{}).roles||{})[rid]||null):null;
+      const sp=el('span','mention','@'+(uid?((members[uid]&&members[uid].name)||mn[uid]):rid?((live&&live.name)||mr[rid]):k));
       if(uid)sp.onclick=()=>profileView(uid);
+      if(rid&&live&&okCol(live.color)){sp.style.color=live.color;sp.style.background=live.color+'2e'}
       frag.append(sp);i=start+1+tok.length;
     }
     if(frag){frag.append(t.slice(i));node.replaceWith(frag)}
@@ -2396,13 +2405,16 @@ function menCandidates(q){
   const mem=Object.entries(members).map(([uid,m])=>({uid,name:m.name||'?',u:uname[uid]||''}))
     .filter(x=>x.u&&(!n||norm(x.u).includes(n)||norm(x.name).includes(n)))
     .sort((a,b)=>sw(b)-sw(a)||a.name.localeCompare(b.name));
-  return out.concat(mem.slice(0,8));
+  const rl=[];
+  for(const [rid,r] of menRoles()){const sl=rslug(r.name);if(sl&&(!n||norm(sl).includes(n)||norm(r.name).includes(n)))rl.push({r:rid,s:sl,name:r.name,color:r.color,d:'Cargo'})}
+  return out.concat(rl.slice(0,5),mem.slice(0,8));
 }
 function drawMen(){
   mpop.innerHTML='';
   men.list.forEach((it,idx)=>{
     const r=el('div','mi'+(idx===men.i?' on':''));
     if(it.k){const ic_=el('span','mic');ic_.innerHTML=ic('users');r.append(ic_,Object.assign(el('b'),{textContent:'@'+it.k}),el('small','',it.d))}
+    else if(it.r){const dot=el('span','');dot.style.cssText='width:14px;height:14px;border-radius:50%;flex:none;margin:0 6px;background:'+(okCol(it.color)?it.color:'var(--muted,#8a8f98)');r.append(dot,el('b','','@'+it.name),el('small','',it.d))}
     else r.append(avatar(it.name,it.uid),el('b','',it.name),el('small','','@'+it.u));
     r.onmousedown=e=>{e.preventDefault();pickMen(it)};
     mpop.append(r);
@@ -2420,7 +2432,7 @@ function updateMen(){
   men.open=true;men.i=Math.min(men.i,men.list.length-1);mpop.classList.add('on');closePick();drawMen();
 }
 function pickMen(it){
-  const inp=$('msgIn'),c=inp.selectionStart??inp.value.length,ins='@'+(it.k||it.u)+' ';
+  const inp=$('msgIn'),c=inp.selectionStart??inp.value.length,ins='@'+(it.k||it.s||it.u)+' ';
   inp.setRangeText(ins,men.from,c,'end');growIn();inp.focus();closeMen();
 }
 function growIn(){const t=$('msgIn');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px';$('form').classList.toggle('typing',!!t.value.trim()||!!pendImg)}
