@@ -15,7 +15,7 @@
 @font-face{font-family:"gg sans";src:url("ggsans-Bold.woff2") format("woff2");font-weight:700}
 :root{--brand:#74cc20;--brand-h:#63ad1b;--bg1:#1e1f22;--bg2:#2b2d31;--bg3:#313338;--hov:#35373c;--txt:#f2f3f5;--mut:#949ba4;--inp:#1e1f22;--err:#f23f42}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow:hidden}
 body{font-family:"gg sans","Noto Sans","Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--bg3);color:var(--txt);overflow:hidden;font-size:16px}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0}
@@ -38,18 +38,18 @@ button{cursor:pointer;border:0}
 .foot{margin-top:8px;font-size:14px;color:var(--mut)}
 
 /* ---------- APP ---------- */
-#app{height:100%;display:grid;grid-template-columns:72px 240px 1fr 240px}
-#servers{background:var(--bg1);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;overflow-y:auto}
+#app{height:100%;display:grid;grid-template-columns:72px 240px 1fr 240px;grid-template-rows:minmax(0,1fr);overflow:hidden}
+#servers{min-height:0;background:var(--bg1);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;overflow-y:auto}
 .sv{width:48px;height:48px;border-radius:50%;background:var(--bg3);font-weight:600;transition:border-radius .17s,background-color .17s;position:relative;flex:none}
 .sv:hover,.sv.on{border-radius:16px;background-color:var(--brand);color:#0b1a02}
 .sv.add{color:var(--brand);font-size:24px}
 .sv.add:hover{color:#0b1a02}
 .sep{width:32px;height:2px;background:var(--hov);border-radius:1px;flex:none}
-#side{background:var(--bg2);display:flex;flex-direction:column;min-width:0}
+#side{background:var(--bg2);display:flex;flex-direction:column;min-width:0;min-height:0}
 #sname{height:48px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-weight:600;border-bottom:1px solid var(--bg1);box-shadow:0 1px 0 rgba(0,0,0,.1)}
 #sname button{background:none;color:var(--mut);font-size:12px}
 #sname button:hover{color:var(--txt)}
-#chans{flex:1;overflow-y:auto;padding:16px 8px}
+#chans{flex:1;min-height:0;overflow-y:auto;padding:16px 8px}
 .chead{display:flex;justify-content:space-between;padding:0 8px 4px;font-size:12px;font-weight:600;color:var(--mut)}
 .chead button{background:none;color:var(--mut);font-size:18px;line-height:1}
 .chead button:hover{color:var(--txt)}
@@ -87,7 +87,7 @@ button{cursor:pointer;border:0}
 #form textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sendBtn{display:none;background:var(--brand);color:#0b1a02}
 @media(pointer:coarse){#sendBtn{display:grid}}
-#members{background:var(--bg2);overflow-y:auto;padding:16px 8px}
+#members{min-height:0;background:var(--bg2);overflow-y:auto;padding:16px 8px}
 #members h3{margin:8px 8px 4px;font-size:12px;font-weight:600;color:var(--mut)}
 .mb{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:4px;font-weight:500}
 .mb:hover{background:var(--hov)}
@@ -448,6 +448,8 @@ body[data-theme="black"]{--bg1:#000;--bg2:#0b0b0c;--bg3:#111113;--hov:#1b1b1e;--
 
 /* ---------- configurações do servidor ---------- */
 #srvSet{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:4px;background:none;color:var(--mut)}
+#srvLeave{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:4px;background:none;color:var(--mut)}
+#srvLeave:hover{color:var(--err)}#srvLeave .i{width:18px;height:18px}#srvLeave.hidden{display:none}
 #srvSet:hover{color:var(--txt)}#srvSet .i{width:18px;height:18px}#srvSet.hidden{display:none}
 .sv{background-size:cover;background-position:center}
 .sc.wide{max-width:1000px}
@@ -613,7 +615,7 @@ body.dnd{cursor:grabbing}
 <div id="app" class="hidden">
   <nav id="servers" aria-label="Servidores"></nav>
   <aside id="side">
-    <div id="sname"><span id="sTitle">Concord</span><button id="invite" class="hidden" title="Convidar pessoas">Convidar</button><button id="srvSet" class="hidden" title="Configurações do servidor" aria-label="Configurações do servidor" data-ic="settings"></button></div>
+    <div id="sname"><span id="sTitle">Concord</span><button id="invite" class="hidden" title="Convidar pessoas">Convidar</button><button id="srvSet" class="hidden" title="Configurações do servidor" aria-label="Configurações do servidor" data-ic="settings"></button><button id="srvLeave" class="hidden" title="Sair do servidor" aria-label="Sair do servidor" data-ic="logout"></button></div>
     <div id="chans"></div>
     <div id="me">
       <div class="av" id="meAv"><span class="dot"></span></div>
@@ -691,6 +693,7 @@ const ICON={
   heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
   flag:'<path d="M4 22V4M4 4c3-2 5-2 8 0s5 2 8 0v10c-3 2-5 2-8 0s-5-2-8 0"/>',
   reply:'<path d="m9 17-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
   at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'
 };
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -844,7 +847,7 @@ function syncSrv(list){
     srvMeta[id]=sn.val();drawServers(srvList);if(cur.sid===id){srvHead();refreshChans()}
   });
 }
-function srvHead(){const m=srvMeta[cur.sid];if(!m)return;$('sTitle').textContent=m.name;$('srvSet').classList.toggle('hidden',!(m.owner===me.uid||permIn(cur.sid,me.uid,'manage_server')||permIn(cur.sid,me.uid,'manage_roles')));$('invite').classList.toggle('hidden',!permIn(cur.sid,me.uid,'invite'))}
+function srvHead(){const m=srvMeta[cur.sid];if(!m)return;$('sTitle').textContent=m.name;$('srvSet').classList.toggle('hidden',!(m.owner===me.uid||permIn(cur.sid,me.uid,'manage_server')||permIn(cur.sid,me.uid,'manage_roles')));$('invite').classList.toggle('hidden',!permIn(cur.sid,me.uid,'invite'));$('srvLeave').classList.toggle('hidden',m.owner===me.uid)}
 function paintSrv(b,sid,nm){
   const m=srvMeta[sid]||{};b.textContent=nm.slice(0,2).toUpperCase();b.style.backgroundImage='';
   if(m.icon)loadImg(m.icon).then(u=>{if(u&&b.isConnected){b.style.backgroundImage='url("'+u+'")';b.textContent=''}}).catch(()=>{});
@@ -1202,7 +1205,7 @@ $('invite').onclick=inviteView;
 function goHome(){
   ['ch','mem','msg','dm'].forEach(stop);cur={sid:null,cid:null,dm:null,home:true};members={};
   document.querySelectorAll('.sv').forEach(b=>b.classList.toggle('on',b.id==='homeBtn'));
-  $('sTitle').textContent='Mensagens diretas';$('invite').classList.add('hidden');$('srvSet').classList.add('hidden');
+  $('sTitle').textContent='Mensagens diretas';$('invite').classList.add('hidden');$('srvSet').classList.add('hidden');$('srvLeave').classList.add('hidden');
   $('chtitle').innerHTML='';$('members').innerHTML='';
   const box=$('msgs');box.innerHTML='';
   const e=el('div','empty');e.append(el('h2','','Suas conversas'),el('div','','Escolha uma conversa à esquerda ou comece uma nova.'));box.append(e);
@@ -1765,6 +1768,15 @@ const bnrBg=i=>{const g=BNR[i]||BNR[0];return 'linear-gradient(180deg,'+g[0]+','
 const PUSHC='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
 const sidTime=id=>{let t=0;for(const c of id.slice(0,8))t=t*64+PUSHC.indexOf(c);return t}; // o id do Firebase guarda a data de criação
 $('srvSet').onclick=()=>openServerSettings(cur.sid);
+async function leaveServer(sid){
+  const m=srvMeta[sid];if(!m||m.owner===me.uid)return;
+  if(!await ask('Sair do servidor "'+m.name+'"? Para voltar, você vai precisar de um novo convite.','Sair do servidor'))return;
+  try{await update(ref(db),{['servers/'+sid+'/members/'+me.uid]:null,['userServers/'+me.uid+'/'+sid]:null});toast('Você saiu do servidor.')}
+  catch(e){console.error('[leaveServer]',e);toast('Não foi possível sair do servidor.')}
+}
+$('srvLeave').onclick=()=>leaveServer(cur.sid);
+// o app nunca deve rolar como página (evita ficar com o topo cortado)
+addEventListener('scroll',()=>{if(scrollX||scrollY)scrollTo(0,0)},{passive:true});
 
 /* ---------- Permissões ---------- */
 const PERMS={view:'Ver canais',manage_server:'Gerenciar servidor',manage_channels:'Gerenciar canais',manage_roles:'Gerenciar cargos',invite:'Criar convites',
