@@ -656,7 +656,7 @@ body.dnd{cursor:grabbing}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,sendPasswordResetEmail,reauthenticateWithCredential,EmailAuthProvider,updatePassword,verifyBeforeUpdateEmail} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getDatabase,ref,push,set,get,update,onValue,onChildAdded,onChildChanged,onChildRemoved,query,limitToLast,orderByChild,equalTo,onDisconnect,remove} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import {getDatabase,ref,push,set,get,update,onValue,onChildAdded,onChildChanged,onChildRemoved,query,limitToLast,orderByChild,equalTo,onDisconnect,remove,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const app=initializeApp({
   apiKey:"AIzaSyBJsPaZOArWDvpzEz5sPCxBaJe_Yf7eoTg",
@@ -1487,12 +1487,16 @@ const SLOW=[[0,'Desligado'],[5,'5s'],[10,'10s'],[15,'15s'],[30,'30s'],[60,'1m'],
 const slowLabel=n=>(SLOW.find(x=>x[0]===n)||[0,n+'s'])[1];
 const lastSent={};
 const fmtWait=ms=>{const t=Math.ceil(ms/1000);return t>=3600?Math.floor(t/3600)+'h'+(t%3600?' '+Math.ceil((t%3600)/60)+'min':''):t>=60?Math.floor(t/60)+'min'+(t%60?' '+t%60+'s':''):t+'s'};
-function slowLeft(){ // quanto falta (ms) para eu poder mandar outra mensagem neste canal
+const slowSec=()=>{ // intervalo que vale pra mim neste canal (0 = sem limite)
   if(cur.dm||!cur.sid||!cur.cid)return 0;
-  const c=lastChs[cur.cid],sec=c&&+c.slow||0;if(!sec||permIn(cur.sid,me.uid,'ignore_slow',c))return 0;
+  const c=lastChs[cur.cid],sec=c&&+c.slow||0;
+  return sec>0&&!permIn(cur.sid,me.uid,'ignore_slow')?sec:0;
+};
+function slowLeft(){ // quanto falta (ms) para eu poder mandar outra mensagem neste canal
+  const sec=slowSec();if(!sec)return 0;
   let t=lastSent[cur.sid+'/'+cur.cid]||0;
   for(const m of msgList)if(m.uid===me.uid&&(m.ts||0)>t)t=m.ts;
-  return Math.max(0,t+sec*1000-nowTs());
+  return Math.max(0,t+sec*1000+600-nowTs()); // +600ms de folga: o banco confere pelo relógio dele
 }
 let slowTick=null;
 function slowUI(){
@@ -1502,8 +1506,11 @@ function slowUI(){
 const post=o=>{if(!canPost()){toast('Você não tem permissão para enviar mensagens aqui.');return Promise.reject(new Error('perm'))}
   const w=slowLeft();if(w>0){toast('Modo lento: espere '+fmtWait(w)+' para enviar outra mensagem.');return Promise.reject(new Error('slow'))}
   const rp=replyTo;if(rp){replyTo=null;hideReply()}
-  const k=cur.sid&&!cur.dm?cur.sid+'/'+cur.cid:null;if(k)lastSent[k]=nowTs();
-  return set(push(ref(db,msgPath())),{uid:me.uid,name:myName(),text:'',ts:nowTs(),...(rp?{rp}:{}),...o}).catch(e=>{if(k)delete lastSent[k];throw e})};
+  const k=cur.sid&&!cur.dm?cur.sid+'/'+cur.cid:null,slow=!!slowSec();if(k)lastSent[k]=nowTs();
+  const body={uid:me.uid,name:myName(),text:'',ts:nowTs(),...(rp?{rp}:{}),...o},r=push(ref(db,msgPath()));
+  // com modo lento, a mensagem e o carimbo de hora do servidor vão juntos numa escrita só; as regras do banco conferem o intervalo
+  const req=slow?update(ref(db),{[msgPath()+'/'+r.key]:body,['slowLast/'+k+'/'+me.uid]:serverTimestamp()}):set(r,body);
+  return req.then(()=>{if(k)lastSent[k]=nowTs()}).catch(e=>{if(k)delete lastSent[k];if(slow&&/permission/i.test((e&&(e.code||e.message))||''))toast('Modo lento: o servidor recusou. Espere um pouco e tente de novo.');throw e})};
 async function sendImage(file,caption){
   if(!file||!file.type.startsWith('image/')||!(cur.cid||cur.dm))return;
   const btn=$('attach');btn.disabled=true;
@@ -1813,7 +1820,7 @@ const PDESC={view:'Permite ver os canais e ler as mensagens.',manage_server:'Per
   send:'Permite escrever mensagens nos canais.',attach:'Permite enviar imagens, inclusive coladas.',gifs:'Permite enviar GIFs e links de GIF.',polls:'Permite criar enquetes.',audio:'Permite gravar e enviar mensagens de áudio.',react:'Permite reagir às mensagens com emojis.',manage_messages:'Permite apagar mensagens de outros membros.',ignore_slow:'Permite enviar mensagens sem esperar o intervalo do Modo Lento.',
   administrator:'Concede todas as permissões e ignora as restrições de canal. Dê só a quem for de total confiança.'};
 const PGROUPS=[['Geral do servidor',['view','manage_server','manage_channels','manage_roles','invite']],['Mensagens',['send','attach','gifs','polls','audio','react','manage_messages','ignore_slow']],['Avançado',['administrator']]];
-const CH_PERMS=['view','send','attach','gifs','polls','audio','react','manage_messages','ignore_slow'];
+const CH_PERMS=['view','send','attach','gifs','polls','audio','react','manage_messages'];
 const DEF_EVERYONE={view:true,send:true,react:true,attach:true,gifs:true,polls:true,audio:true,invite:true}; // o que todo membro já podia fazer antes dos cargos
 const okp=p=>!cur.sid||permIn(cur.sid,me.uid,p,lastChs[cur.cid]);
 let lastChs={},colCats=new Set(),suppress=false,dnd=null,ghost=null;
@@ -1852,7 +1859,14 @@ function applyChanPerm(){
   const ok=permIn(cur.sid,me.uid,'send',c),w=ok?slowLeft():0;inp.disabled=!ok;
   inp.placeholder=!ok?'Você não tem permissão para enviar mensagens neste canal':w>0?'Modo lento: espere '+fmtWait(w):'Conversar em #'+c.name+(+c.slow?' (modo lento: '+slowLabel(+c.slow)+')':'');
 }
-function refreshChans(){if(cur.sid&&!cur.home){drawChannels(lastChs);slowUI()}}
+// as regras do banco não enxergam cargos; por isso quem tem "Ignorar Modo Lento" guarda um aviso no próprio cadastro de membro
+function syncSlowFree(){
+  const sid=cur.sid,m=srvMeta[sid];if(!m||m.owner===me.uid)return;
+  const mem=(m.members||{})[me.uid];if(!mem)return;
+  const want=permIn(sid,me.uid,'ignore_slow');
+  if(!!mem.slowFree!==want)update(ref(db,'servers/'+sid+'/members/'+me.uid),{slowFree:want||null}).catch(()=>{});
+}
+function refreshChans(){if(cur.sid&&!cur.home){drawChannels(lastChs);slowUI();syncSlowFree()}}
 
 /* ---------- Arrastar canais e categorias (mouse e toque) ---------- */
 const chansEl=$('chans');
