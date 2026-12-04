@@ -88,6 +88,11 @@ button{cursor:pointer;border:0}
 #sendBtn{display:none;background:var(--brand);color:#0b1a02}
 @media(pointer:coarse){#sendBtn{display:grid}}
 #members{min-height:0;background:var(--bg2);overflow-y:auto;padding:16px 8px}
+#members.peer{padding:0}
+#members.peer .pbanner{height:120px}
+#members.peer .pbody{padding:0 16px 16px}
+#members.peer .pcard{margin-top:16px}
+#members.peer .pav{margin-bottom:4px}
 #members h3{margin:8px 8px 4px;font-size:12px;font-weight:600;color:var(--mut)}
 .mb{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:4px;font-weight:500}
 .mb:hover{background:var(--hov)}
@@ -1247,7 +1252,7 @@ function goHome(){
   ['ch','mem','msg','dm'].forEach(stop);cur={sid:null,cid:null,dm:null,home:true};members={};
   document.querySelectorAll('.sv').forEach(b=>b.classList.toggle('on',b.id==='homeBtn'));
   $('sTitle').textContent='Mensagens diretas';$('invite').classList.add('hidden');$('srvSet').classList.add('hidden');$('srvLeave').classList.add('hidden');
-  $('chtitle').innerHTML='';$('members').innerHTML='';
+  $('chtitle').innerHTML='';$('members').innerHTML='';$('members').classList.remove('peer');
   const box=$('msgs');box.innerHTML='';
   const e=el('div','empty');e.append(el('h2','','Suas conversas'),el('div','','Escolha uma conversa à esquerda ou comece uma nova.'));box.append(e);
   $('msgIn').disabled=true;$('msgIn').placeholder='Selecione uma conversa';
@@ -1521,6 +1526,7 @@ $('form').onsubmit=async ev=>{
   ev.preventDefault();
   const inp=$('msgIn'),text=inp.value.trim();if((!text&&!pendImg)||!(cur.cid||cur.dm))return;
   const wt=slowLeft();if(wt>0)return toast('Modo lento: espere '+fmtWait(wt)+' para enviar outra mensagem.');
+  if(rapidNow())return rapidModal(); // o texto continua na caixa
   const att=pendImg?pendImg.file:null;
   inp.value='';clearPend();growIn();
   closeMen();if(matchMedia('(pointer:coarse)').matches)inp.focus();
@@ -1535,6 +1541,19 @@ const msgPath=()=>cur.dm?'dmMessages/'+cur.dm:'messages/'+cur.sid+'/'+cur.cid;
 const SLOW=[[0,'Desligado'],[5,'5s'],[10,'10s'],[15,'15s'],[30,'30s'],[60,'1m'],[120,'2m'],[300,'5m'],[600,'10m'],[900,'15m'],[1800,'30m'],[3600,'1h'],[7200,'2h'],[21600,'6h']];
 const slowLabel=n=>(SLOW.find(x=>x[0]===n)||[0,n+'s'])[1];
 const lastSent={};
+/* ---------- Aviso de mensagens muito rápidas ---------- */
+const RAPID_MAX=5,RAPID_MS=5000,sentTimes=[]; // mais de 5 envios em 5 segundos aciona o aviso
+// o aviso só vale em DMs e em canais SEM modo lento (com modo lento quem manda é o intervalo do canal)
+const rapidOn=()=>cur.dm||!(lastChs[cur.cid]&&+lastChs[cur.cid].slow>0);
+const rapidNow=()=>{if(!rapidOn())return false;const t=Date.now();while(sentTimes.length&&t-sentTimes[0]>RAPID_MS)sentTimes.shift();return sentTimes.length>=RAPID_MAX};
+function rapidModal(){
+  if(ov.querySelector('#rapidOk'))return; // já está na tela
+  const d=view(`<div class="pad"><h2 style="text-transform:uppercase;text-align:left;margin:8px 32px 8px 8px;font-size:20px">Eita! Peraí. Segura a onda</h2><p style="text-align:left;margin:0 8px 24px">Você está enviando mensagens muito depressa!</p><button class="b2 pri" id="rapidOk" style="width:100%;height:40px">Vou me acalmar</button></div>`);
+  const done=()=>{closeModal();const i=$('msgIn');if(i&&!i.disabled&&!matchMedia('(pointer:coarse)').matches)i.focus()};
+  d.querySelector('#rapidOk').onclick=done;showModal(d);
+  const x=ov.querySelector('.x');if(x)x.onclick=done;
+  d.querySelector('#rapidOk').focus();
+}
 const fmtWait=ms=>{const t=Math.ceil(ms/1000);return t>=3600?Math.floor(t/3600)+'h'+(t%3600?' '+Math.ceil((t%3600)/60)+'min':''):t>=60?Math.floor(t/60)+'min'+(t%60?' '+t%60+'s':''):t+'s'};
 const slowSec=()=>{ // intervalo que vale pra mim neste canal (0 = sem limite)
   if(cur.dm||!cur.sid||!cur.cid)return 0;
@@ -1554,6 +1573,8 @@ function slowUI(){
 }
 const post=o=>{if(!canPost()){toast('Você não tem permissão para enviar mensagens aqui.');return Promise.reject(new Error('perm'))}
   const w=slowLeft();if(w>0){toast('Modo lento: espere '+fmtWait(w)+' para enviar outra mensagem.');return Promise.reject(new Error('slow'))}
+  if(rapidNow()){rapidModal();return Promise.reject(new Error('rapid'))}
+  if(rapidOn())sentTimes.push(Date.now());
   const rp=replyTo;if(rp){replyTo=null;hideReply()}
   const k=cur.sid&&!cur.dm?cur.sid+'/'+cur.cid:null,slow=!!slowSec();if(k)lastSent[k]=nowTs();
   const body={uid:me.uid,name:myName(),text:'',ts:nowTs(),...(rp?{rp}:{}),...o},r=push(ref(db,msgPath()));
@@ -1728,8 +1749,30 @@ function pollView(){
 }
 
 /* ---------- Membros ---------- */
+const peerCache={};
+function peerPanel(box,uid,fallback){
+  box.classList.add('peer');box.dataset.peer=uid;
+  const c=peerCache[uid]||{};
+  const name=c.name||fallback||'Usuário',st=stOf(pres[uid]);
+  const wrap=el('div','pp');wrap.append(el('div','pbanner'));
+  const body=el('div','pbody'),av=avatar(name,uid);av.classList.add('big');av.append(el('span','dot '+stCls(st)));
+  const pav=el('div','pav');pav.append(av);
+  const nm=el('div','pname',name),us=el('div','puser',c.username?'@'+c.username:''),stt=el('div','pst',st!=='offline'&&ST[st]?ST[st][0]:'');
+  const card=el('div','pcard'),bio=el('div','pbio',c.bio||'Nenhuma descrição.');if(!c.bio)bio.classList.add('nil');
+  const since=el('div','psince',c.createdAt?new Date(c.createdAt).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—');
+  card.append(el('h4','','Sobre mim'),bio,el('h4','','Membro desde'),since);
+  body.append(pav,nm,us,card);wrap.append(body);box.append(wrap);
+  if(!peerCache[uid]||peerCache[uid].t<Date.now()-60000){
+    get(ref(db,'users/'+uid)).then(sn=>{
+      const u=sn.val()||{};peerCache[uid]={name:u.name,username:u.username,bio:u.bio,createdAt:u.createdAt,t:Date.now()};
+      if(box.dataset.peer===uid&&box.classList.contains('peer')){box.innerHTML='';peerPanel(box,uid,fallback)}
+    }).catch(()=>{});
+  }
+}
 function drawMembers(){
-  const box=$('members');if(!me)return;fillUnames();box.innerHTML='';
+  const box=$('members');if(!me)return;fillUnames();box.innerHTML='';box.classList.remove('peer');delete box.dataset.peer;
+  const dd=cur.dm&&dmList[cur.dm];
+  if(dd&&!dd.group&&dd.peer)return peerPanel(box,dd.peer,dd.name);
   const arr=Object.entries(members).map(([uid,m])=>({uid,name:m.name,st:stOf(pres[uid])}));
   for(const [label,on] of [['Online',true],['Offline',false]]){
     const g=arr.filter(x=>(x.st!=='offline')===on).sort((a,b)=>a.name.localeCompare(b.name));
