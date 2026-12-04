@@ -933,9 +933,36 @@ const enter=(inp,fn)=>inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();f
 
 function chooseView(){
   const d=view(`<div class="pad"><h2>Criar seu servidor</h2><p>Seu servidor é onde você e seus amigos se reúnem. Crie o seu e comece a interagir.</p>
-    <button class="opt" id="oCreate"><span class="ic">${ic('plus')}</span>Criar o meu<span class="arr">${ic('chev')}</span></button></div>`);
-  d.querySelector('#oCreate').onclick=createView;
+    <button class="opt" id="oCreate"><span class="ic">${ic('plus')}</span>Criar o meu<span class="arr">${ic('chev')}</span></button>
+    <button class="opt" id="oJoin" style="margin-top:8px"><span class="ic">${ic('users')}</span>Tenho um convite<span class="arr">${ic('chev')}</span></button></div>`);
+  d.querySelector('#oCreate').onclick=createView;d.querySelector('#oJoin').onclick=joinView;
   showModal(d);
+}
+// aceita o link inteiro (…?convite=código) ou só o código
+function inviteCode(t){
+  t=(t||'').trim();if(!t)return null;
+  try{const k=new URL(t).searchParams.get('convite');if(k&&KEY.test(k))return k}catch{}
+  const m=t.match(/[?&]convite=([-\w]{10,})/);if(m)return m[1];
+  return KEY.test(t)?t:null;
+}
+function joinView(){
+  const d=view(`<div class="pad"><h2>Entrar em um servidor</h2><p>Cole abaixo o link ou o código do convite que você recebeu.</p>
+    <label class="lb" for="mIn">Link do convite</label><input id="mIn" autocomplete="off" spellcheck="false" placeholder="${location.origin+location.pathname}?convite=abc123xyz0"><div class="err"></div></div>
+    <div class="foot2"><button class="b2 lnk" id="mBack">Voltar</button><button class="b2 pri" id="mOk">Entrar</button></div>`);
+  const inp=d.querySelector('#mIn'),ok=d.querySelector('#mOk');
+  const go=async()=>{
+    const code=inviteCode(inp.value);if(!code)return say(d,'Cole um link ou código de convite válido.');
+    ok.disabled=true;say(d,'');
+    try{
+      const inv=await resolveInvite(code),s=await get(ref(db,'servers/'+inv.sid));
+      if(!s.exists()){ok.disabled=false;return say(d,'Este convite é inválido ou não existe mais.')}
+      const v=s.val();
+      if(v.members&&v.members[me.uid]){closeModal();return pickServer(inv.sid,v.name,inv.cid)}
+      await joinServer(inv.sid,inv);
+    }catch{ok.disabled=false;say(d,'Não foi possível entrar. Tente de novo.')}
+  };
+  d.querySelector('#mBack').onclick=chooseView;ok.onclick=go;enter(inp,go);
+  showModal(d);setTimeout(()=>inp.focus(),0);
 }
 function createView(){
   const d=view(`<div class="pad"><h2>Personalize seu servidor</h2><p>Dê uma personalidade ao seu novo servidor escolhendo um nome.</p>
