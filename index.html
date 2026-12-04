@@ -341,10 +341,16 @@ body[data-theme="black"]{--bg1:#000;--bg2:#0b0b0c;--bg3:#111113;--hov:#1b1b1e;--
 .th{flex:1;padding:14px;border-radius:8px;border:2px solid #3f4147;background:var(--bg2);text-align:left;font-weight:500}
 .th.on{border-color:var(--brand)}
 #settings input[type=range]{width:200px;accent-color:var(--brand)}
+
+/* ---------- configurações do canal ---------- */
+.nsep{height:1px;margin:8px 10px;background:#3f4147}
+.sc .lb2{display:block;margin:20px 0 8px;font-size:14px;font-weight:700}.sc h1+.lb2{margin-top:12px}
+.sc .nm2,.sc .sel2{width:100%;height:44px;padding:0 14px;border:1px solid #3f4147;border-radius:6px;background:var(--inp,var(--bg1));color:var(--txt)}
+.sc .hint2{margin-top:8px;font-size:12px;color:var(--mut)}
 @media(max-width:700px){
   #settings{flex-direction:column}
   #settings nav{width:auto;flex-direction:row;gap:4px;overflow-x:auto;padding:calc(8px + env(safe-area-inset-top,0px)) 56px 8px 8px}
-  #settings nav h3{display:none}.sn,.sn.red{white-space:nowrap;margin:0}
+  #settings nav h3{display:none}.sn,.sn.red{white-space:nowrap;margin:0}.nsep{display:none}
   #settings section{padding:12px 16px calc(24px + env(safe-area-inset-bottom,0px))}
   .sx{top:calc(8px + env(safe-area-inset-top,0px));right:10px}
   .sr .val{max-width:34%}#settings input[type=range]{width:120px}
@@ -1303,7 +1309,7 @@ function drawChannels(chs){
   if(mc){const bt=el('div','cb'),ac=ib('','folder'),add=ib('','plus');ac.title='Criar categoria';ac.onclick=catView;add.title='Criar canal';add.onclick=()=>channelView('');bt.append(ac,add);h.append(bt)}
   box.append(h);
   const vis=id=>mc||permIn(sid,me.uid,'view',lastChs[id]);
-  const cog=(kind,id)=>{const g=el('span','cog');g.innerHTML=ic('settings');g.title=kind==='cat'?'Editar categoria':'Editar canal';g.onclick=e=>{e.stopPropagation();permView(sid,kind,id)};return g};
+  const cog=(kind,id)=>{const g=el('span','cog');g.innerHTML=ic('settings');g.title=kind==='cat'?'Editar categoria':'Editar canal';g.onclick=e=>{e.stopPropagation();kind==='cat'?permView(sid,kind,id):chanSettings(sid,id)};return g};
   const row=id=>{const c=lastChs[id],b=el('button','ch'+(id===cur.cid?' on':''));b.dataset.cid=id;b.append(el('i','','#'),document.createTextNode(c.name));if(mc)b.append(cog('ch',id));b.onclick=()=>pickChannel(id,c.name);return b};
   const g0=el('div','kg');g0.dataset.cat='';L[''].filter(vis).forEach(id=>g0.append(row(id)));box.append(g0);
   for(const k of order){
@@ -1321,7 +1327,7 @@ function pickChannel(cid,name){
   const t=$('chtitle');t.innerHTML='';t.append(el('i','','#'),document.createTextNode(name));
   const box=$('msgs');box.innerHTML='';
   const e=el('div','empty');e.id='emptyMsg';e.append(el('h2','','Bem-vindo ao #'+name),el('div','','Este é o começo do canal. Mande a primeira mensagem!'));box.append(e);
-  const inp=$('msgIn');applyChanPerm();if(!inp.disabled&&!matchMedia('(pointer:coarse)').matches)inp.focus();
+  const inp=$('msgIn');slowUI();if(!inp.disabled&&!matchMedia('(pointer:coarse)').matches)inp.focus();
   un.msg=listenMsgs(query(ref(db,'messages/'+cur.sid+'/'+cid),limitToLast(100)));
 }
 
@@ -1433,7 +1439,7 @@ const byKey=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
 
 /* ---------- Mensagens ---------- */
 function addMsg(m,quiet){
-  msgList.push(m);
+  msgList.push(m);if(m.uid===me.uid&&!quiet&&!cur.dm&&slowLeft()>0)slowUI();
   const box=$('msgs'),em=$('emptyMsg');if(em)em.remove();
   const stick=box.scrollHeight-box.scrollTop-box.clientHeight<120;
   const d=new Date(msgTime(m)),hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -1465,6 +1471,7 @@ function addMsg(m,quiet){
 $('form').onsubmit=async ev=>{
   ev.preventDefault();
   const inp=$('msgIn'),text=inp.value.trim();if((!text&&!pendImg)||!(cur.cid||cur.dm))return;
+  const wt=slowLeft();if(wt>0)return toast('Modo lento: espere '+fmtWait(wt)+' para enviar outra mensagem.');
   const att=pendImg?pendImg.file:null;
   inp.value='';clearPend();growIn();
   closeMen();if(matchMedia('(pointer:coarse)').matches)inp.focus();
@@ -1475,8 +1482,28 @@ $('form').onsubmit=async ev=>{
 
 /* ---------- Imagens (base64 no Realtime Database) ---------- */
 const msgPath=()=>cur.dm?'dmMessages/'+cur.dm:'messages/'+cur.sid+'/'+cur.cid;
-const post=o=>{if(!canPost()){toast('Você não tem permissão para enviar mensagens aqui.');return Promise.reject(new Error('perm'))}const rp=replyTo;if(rp){replyTo=null;hideReply()}
-  return set(push(ref(db,msgPath())),{uid:me.uid,name:myName(),text:'',ts:nowTs(),...(rp?{rp}:{}),...o})};
+/* ---------- Modo lento ---------- */
+const SLOW=[[0,'Desligado'],[5,'5s'],[10,'10s'],[15,'15s'],[30,'30s'],[60,'1m'],[120,'2m'],[300,'5m'],[600,'10m'],[900,'15m'],[1800,'30m'],[3600,'1h'],[7200,'2h'],[21600,'6h']];
+const slowLabel=n=>(SLOW.find(x=>x[0]===n)||[0,n+'s'])[1];
+const lastSent={};
+const fmtWait=ms=>{const t=Math.ceil(ms/1000);return t>=3600?Math.floor(t/3600)+'h'+(t%3600?' '+Math.ceil((t%3600)/60)+'min':''):t>=60?Math.floor(t/60)+'min'+(t%60?' '+t%60+'s':''):t+'s'};
+function slowLeft(){ // quanto falta (ms) para eu poder mandar outra mensagem neste canal
+  if(cur.dm||!cur.sid||!cur.cid)return 0;
+  const c=lastChs[cur.cid],sec=c&&+c.slow||0;if(!sec||permIn(cur.sid,me.uid,'ignore_slow',c))return 0;
+  let t=lastSent[cur.sid+'/'+cur.cid]||0;
+  for(const m of msgList)if(m.uid===me.uid&&(m.ts||0)>t)t=m.ts;
+  return Math.max(0,t+sec*1000-nowTs());
+}
+let slowTick=null;
+function slowUI(){
+  clearInterval(slowTick);slowTick=null;applyChanPerm();
+  if(slowLeft()>0)slowTick=setInterval(()=>{if(slowLeft()<=0){clearInterval(slowTick);slowTick=null}applyChanPerm()},1000);
+}
+const post=o=>{if(!canPost()){toast('Você não tem permissão para enviar mensagens aqui.');return Promise.reject(new Error('perm'))}
+  const w=slowLeft();if(w>0){toast('Modo lento: espere '+fmtWait(w)+' para enviar outra mensagem.');return Promise.reject(new Error('slow'))}
+  const rp=replyTo;if(rp){replyTo=null;hideReply()}
+  const k=cur.sid&&!cur.dm?cur.sid+'/'+cur.cid:null;if(k)lastSent[k]=nowTs();
+  return set(push(ref(db,msgPath())),{uid:me.uid,name:myName(),text:'',ts:nowTs(),...(rp?{rp}:{}),...o}).catch(e=>{if(k)delete lastSent[k];throw e})};
 async function sendImage(file,caption){
   if(!file||!file.type.startsWith('image/')||!(cur.cid||cur.dm))return;
   const btn=$('attach');btn.disabled=true;
@@ -1780,13 +1807,13 @@ addEventListener('scroll',()=>{if(scrollX||scrollY)scrollTo(0,0)},{passive:true}
 
 /* ---------- Permissões ---------- */
 const PERMS={view:'Ver canais',manage_server:'Gerenciar servidor',manage_channels:'Gerenciar canais',manage_roles:'Gerenciar cargos',invite:'Criar convites',
-  send:'Enviar mensagens',attach:'Enviar imagens',gifs:'Enviar GIFs',polls:'Criar enquetes',audio:'Enviar mensagens de áudio',react:'Adicionar reações',manage_messages:'Gerenciar mensagens',
+  send:'Enviar mensagens',attach:'Enviar imagens',gifs:'Enviar GIFs',polls:'Criar enquetes',audio:'Enviar mensagens de áudio',react:'Adicionar reações',manage_messages:'Gerenciar mensagens',ignore_slow:'Ignorar Modo Lento',
   administrator:'Administrador'};
 const PDESC={view:'Permite ver os canais e ler as mensagens.',manage_server:'Permite editar nome, ícone, faixa e características do servidor.',manage_channels:'Permite criar, editar, excluir e reorganizar canais e categorias.',manage_roles:'Permite criar e editar cargos e dá-los aos membros.',invite:'Permite criar convites e enviá-los para amigos e grupos.',
-  send:'Permite escrever mensagens nos canais.',attach:'Permite enviar imagens, inclusive coladas.',gifs:'Permite enviar GIFs e links de GIF.',polls:'Permite criar enquetes.',audio:'Permite gravar e enviar mensagens de áudio.',react:'Permite reagir às mensagens com emojis.',manage_messages:'Permite apagar mensagens de outros membros.',
+  send:'Permite escrever mensagens nos canais.',attach:'Permite enviar imagens, inclusive coladas.',gifs:'Permite enviar GIFs e links de GIF.',polls:'Permite criar enquetes.',audio:'Permite gravar e enviar mensagens de áudio.',react:'Permite reagir às mensagens com emojis.',manage_messages:'Permite apagar mensagens de outros membros.',ignore_slow:'Permite enviar mensagens sem esperar o intervalo do Modo Lento.',
   administrator:'Concede todas as permissões e ignora as restrições de canal. Dê só a quem for de total confiança.'};
-const PGROUPS=[['Geral do servidor',['view','manage_server','manage_channels','manage_roles','invite']],['Mensagens',['send','attach','gifs','polls','audio','react','manage_messages']],['Avançado',['administrator']]];
-const CH_PERMS=['view','send','attach','gifs','polls','audio','react','manage_messages'];
+const PGROUPS=[['Geral do servidor',['view','manage_server','manage_channels','manage_roles','invite']],['Mensagens',['send','attach','gifs','polls','audio','react','manage_messages','ignore_slow']],['Avançado',['administrator']]];
+const CH_PERMS=['view','send','attach','gifs','polls','audio','react','manage_messages','ignore_slow'];
 const DEF_EVERYONE={view:true,send:true,react:true,attach:true,gifs:true,polls:true,audio:true,invite:true}; // o que todo membro já podia fazer antes dos cargos
 const okp=p=>!cur.sid||permIn(cur.sid,me.uid,p,lastChs[cur.cid]);
 let lastChs={},colCats=new Set(),suppress=false,dnd=null,ghost=null;
@@ -1822,10 +1849,10 @@ function roleColor(sid,uid){const R=rolesOf(sid),mine=myRoles(sid,uid);for(const
 const canPost=()=>!(cur.sid&&cur.cid&&!permIn(cur.sid,me.uid,'send',lastChs[cur.cid]));
 function applyChanPerm(){
   if(!cur.sid||!cur.cid||cur.dm)return;const inp=$('msgIn'),c=lastChs[cur.cid];if(!c)return;
-  const ok=permIn(cur.sid,me.uid,'send',c);inp.disabled=!ok;
-  inp.placeholder=ok?'Conversar em #'+c.name:'Você não tem permissão para enviar mensagens neste canal';
+  const ok=permIn(cur.sid,me.uid,'send',c),w=ok?slowLeft():0;inp.disabled=!ok;
+  inp.placeholder=!ok?'Você não tem permissão para enviar mensagens neste canal':w>0?'Modo lento: espere '+fmtWait(w):'Conversar em #'+c.name+(+c.slow?' (modo lento: '+slowLabel(+c.slow)+')':'');
 }
-function refreshChans(){if(cur.sid&&!cur.home){drawChannels(lastChs);applyChanPerm()}}
+function refreshChans(){if(cur.sid&&!cur.home){drawChannels(lastChs);slowUI()}}
 
 /* ---------- Arrastar canais e categorias (mouse e toque) ---------- */
 const chansEl=$('chans');
@@ -2076,6 +2103,68 @@ function permView(sid,kind,id,roleSel){
     rows.append(sRow(PERMS[p],'',tri));
   }
   d.querySelector('#pvOk').onclick=closeModal;showModal(d);
+}
+
+/* ---------- Configurações do canal (tela cheia) ---------- */
+function chanSettings(sid,id,tab,roleSel){
+  const obj=lastChs[id];if(!obj||!permIn(sid,me.uid,'manage_channels')){closeSettings();return}
+  tab=tab==='perm'?'perm':'geral';
+  const cats=(srvMeta[sid]||{}).cats||{},R=rolesOf(sid),rids=['everyone',...rolePos(R)];roleSel=R[roleSel]?roleSel:'everyone';
+  const path='channels/'+sid+'/'+id,again=(t,r)=>chanSettings(sid,id,t||tab,r||roleSel);
+  S.classList.remove('hidden');S.innerHTML='';
+  const nav=el('nav'),sec=el('section'),c=el('div','sc'),x=ib('sx','x');x.setAttribute('aria-label','Fechar');x.onclick=closeSettings;
+  nav.append(el('h3','','# '+obj.name));
+  [['geral','Visão geral'],['perm','Permissões']].forEach(([k,n])=>nav.append(btn(n,()=>again(k),'sn'+(k===tab?' on':''))));
+  nav.append(el('div','nsep'));
+  nav.append(btn('Excluir canal',async()=>{
+    if(!await ask('Excluir #'+obj.name+'?','Excluir'))return;
+    try{await set(ref(db,path),null);closeSettings()}catch{toast('Não foi possível excluir o canal.')}
+  },'sn red'));
+  sec.append(c);S.append(nav,sec,x);
+
+  if(tab==='geral'){
+    c.append(el('h1','','Visão geral'));
+    c.append(el('label','lb2','Nome do canal'));
+    const nm=el('input','nm2');nm.maxLength=32;nm.value=obj.name||'';nm.autocomplete='off';c.append(nm);
+    nm.onchange=async()=>{
+      const v=nm.value.trim().toLowerCase().replace(/\s+/g,'-');if(!v){nm.value=obj.name||'';return}
+      try{await update(ref(db,path),{name:v.slice(0,32)});toast('Nome salvo.')}catch{toast('Não foi possível renomear.');nm.value=obj.name||''}
+    };
+    c.append(el('label','lb2','Modo Lento'));
+    const sl=el('select','sel2');
+    SLOW.forEach(([v,n])=>{const o=document.createElement('option');o.value=v;o.textContent=n;o.selected=v===(+obj.slow||0);sl.append(o)});
+    sl.onchange=async()=>{
+      const v=+sl.value;
+      try{await update(ref(db,path),{slow:v||null});toast(v?'Modo lento: '+slowLabel(v)+'.':'Modo lento desligado.')}
+      catch{toast('Não foi possível salvar.');sl.value=+obj.slow||0}
+    };
+    c.append(sl,el('div','hint2','Membros só poderão enviar uma mensagem a cada intervalo deste, a menos que tenham a permissão Ignorar Modo Lento.'));
+    return;
+  }
+
+  // ---- Permissões
+  const hasCat=obj.cat&&cats[obj.cat],synced=!!hasCat&&obj.sync!==false,ow=effOw(sid,obj);
+  c.append(el('h1','','Permissões'));
+  if(hasCat)c.append(sRow('Sincronizar com a categoria','Usa as permissões de "'+cats[obj.cat].name+'".',sw(synced,async v=>{
+    try{await update(ref(db,path),v?{sync:null,ow:null}:{sync:false,ow:Object.keys(ow).length?JSON.parse(JSON.stringify(ow)):null});again()}catch{toast('Não foi possível salvar.')}
+  })));
+  c.append(el('label','lb2','Cargo'));
+  const sel=el('select','sel2');
+  rids.forEach(r=>{const o=document.createElement('option');o.value=r;o.textContent=R[r].name||'cargo';o.selected=r===roleSel;sel.append(o)});
+  sel.onchange=()=>again(null,sel.value);c.append(sel);
+  const setSt=async(p,st)=>{
+    const o=JSON.parse(JSON.stringify(ow)),e=o[roleSel]||{};e.allow=e.allow||{};e.deny=e.deny||{};
+    delete e.allow[p];delete e.deny[p];if(st==='allow')e.allow[p]=true;if(st==='deny')e.deny[p]=true;
+    if(!Object.keys(e.allow).length)delete e.allow;if(!Object.keys(e.deny).length)delete e.deny;
+    if(Object.keys(e).length)o[roleSel]=e;else delete o[roleSel];
+    try{await update(ref(db,path),{ow:Object.keys(o).length?o:null});again()}catch{toast('Não foi possível salvar.')}
+  };
+  for(const p of CH_PERMS){
+    const cv=((ow[roleSel]||{}).allow||{})[p]?'allow':((ow[roleSel]||{}).deny||{})[p]?'deny':'none';
+    const tri=el('div','tri');
+    [['deny','✕','Negar'],['none','⁄','Herdar'],['allow','✓','Permitir']].forEach(([st,sym,tt])=>{const b=el('button',st+(cv===st?' on':''),sym);b.type='button';b.title=tt;b.disabled=synced;b.onclick=()=>setSt(p,st);tri.append(b)});
+    c.append(sRow(PERMS[p],PDESC[p]||'',tri));
+  }
 }
 async function delServer(sid){
   const m=srvMeta[sid];if(!m||m.owner!==me.uid)return;
