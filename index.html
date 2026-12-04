@@ -119,6 +119,14 @@ button{cursor:pointer;border:0}
 .b2.lnk{background:none}.b2.lnk:hover{text-decoration:underline}
 .copy{display:flex;gap:8px}.copy input{flex:1}
 /* ---------- CONVITE POR LINK ---------- */
+/* ---------- formatação das mensagens ---------- */
+.tx .h1,.tx .h2,.tx .h3{font-weight:700;color:#f2f3f5;line-height:1.25;margin:6px 0 2px}
+.tx .h1{font-size:1.6em}.tx .h2{font-size:1.35em}.tx .h3{font-size:1.15em}
+.tx .sub{font-size:.8em;line-height:1.35;color:var(--mut)}
+.tx .spoil{border-radius:4px;padding:0 2px;background:#1e1f22;color:transparent;cursor:pointer;user-select:none}
+.tx .spoil:not(.show) *{color:transparent!important;background:transparent!important;pointer-events:none}
+.tx .spoil:not(.show) img{opacity:0}
+.tx .spoil.show{background:rgba(255,255,255,.1);color:inherit;cursor:auto;user-select:text}
 .tx a{color:var(--brand);text-decoration:none}
 .tx a:hover{text-decoration:underline}
 .emb{margin-top:8px;width:100%;max-width:432px;box-sizing:border-box;padding:8px 16px 16px;border-left:4px solid #f00;border-radius:4px;background:var(--bg2);display:grid;gap:8px}
@@ -1405,15 +1413,29 @@ function ytBox(v){
   return card;
 }
 function richText(text){
-  const d=el('div','tx');let i=0,inv=null,yt=null;
-  for(const m of text.matchAll(/https?:\/\/[^\s<>]+/g)){
-    d.append(document.createTextNode(text.slice(i,m.index)));
-    const a=el('a','',m[0]);a.href=m[0];d.append(a);
-    i=m.index+m[0].length;
-    if(!inv){try{const k=new URL(m[0]).searchParams.get('convite');if(k&&KEY.test(k))inv=k}catch{}}
-    if(!yt)yt=ytInfo(m[0]);
+  const d=el('div','tx');let inv=null,yt=null;
+  // inline: links, **negrito** e ||spoiler|| (um dentro do outro também vale)
+  const inline=(str,into)=>{
+    const re=/(https?:\/\/[^\s<>|*]+)|\*\*([^\n]+?)\*\*|\|\|([^\n]+?)\|\|/g;let i=0,x;
+    while((x=re.exec(str))){
+      if(x.index>i)into.append(document.createTextNode(str.slice(i,x.index)));
+      if(x[1]){
+        const a=el('a','',x[1]);a.href=x[1];into.append(a);
+        if(!inv){try{const k=new URL(x[1]).searchParams.get('convite');if(k&&KEY.test(k))inv=k}catch{}}
+        if(!yt)yt=ytInfo(x[1]);
+      }else if(x[2]!=null){const b=el('strong');inline(x[2],b);into.append(b)}
+      else{const sp=el('span','spoil');inline(x[3],sp);sp.onclick=()=>sp.classList.add('show');into.append(sp)}
+      i=re.lastIndex;
+    }
+    if(i<str.length)into.append(document.createTextNode(str.slice(i)));
+  };
+  // blocos por linha: # título, ## médio, ### pequeno e -# subtítulo
+  let prevInline=false;
+  for(const ln of text.split('\n')){
+    const h=ln.match(/^(#{1,3}) +(\S.*)$/),sb=h?null:ln.match(/^-# +(\S.*)$/);
+    if(h||sb){const b=el('div',h?'h'+h[1].length:'sub');inline(h?h[2]:sb[1],b);d.append(b);prevInline=false}
+    else{if(prevInline)d.append(document.createTextNode('\n'));inline(ln,d);prevInline=true}
   }
-  d.append(document.createTextNode(text.slice(i)));
   return [d,inv,yt];
 }
 
@@ -2518,8 +2540,9 @@ function mentify(tx,m){
   const mn=m.mn||{},byU={};
   for(const [uid,u] of Object.entries(mn))byU[u.toLowerCase()]=uid;
   const mr=m.mr||{},byR={};for(const [rid,n] of Object.entries(mr))byR[rslug(n)]=rid;
-  for(const node of [...tx.childNodes]){
-    if(node.nodeType!==3)continue;
+  const nodes=[],w=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT);
+  for(let n;(n=w.nextNode());)if(!n.parentElement.closest('a'))nodes.push(n);
+  for(const node of nodes){
     const t=node.textContent,re=new RegExp(MEN_RE.source,'gu');let i=0,frag=null,x;
     while((x=re.exec(t))){
       let tok=x[2],k=tok.toLowerCase();
