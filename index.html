@@ -356,6 +356,15 @@ body[data-theme="black"]{--bg1:#000;--bg2:#0b0b0c;--bg3:#111113;--hov:#1b1b1e;--
 #settings input[type=range]{width:200px;accent-color:var(--brand)}
 
 /* ---------- configurações do canal ---------- */
+.bot-tag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:3px;background:var(--brand);color:#0b1a02;font-size:10px;font-weight:700;line-height:15px;vertical-align:middle}
+.bcard{margin:16px 0;padding:16px;border-radius:8px;background:var(--bg1)}
+.bcard .btop{display:flex;gap:12px;align-items:center}
+.bcard .bn{font-weight:700;font-size:16px}
+.bcard .bb{margin-top:2px;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.bcard .bact{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bcard .bsv{margin-top:12px;font-size:13px;color:var(--mut)}
+.bcard .chip{display:inline-flex;align-items:center;gap:4px;margin:4px 6px 0 0;padding:2px 4px 2px 8px;border-radius:12px;background:var(--bg2);color:var(--txt)}
+.bcard .chip button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:15px;line-height:1}
 .nsep{height:1px;margin:8px 10px;background:#3f4147}
 .sc .lb2{display:block;margin:20px 0 8px;font-size:14px;font-weight:700}.sc h1+.lb2{margin-top:12px}
 .sc .nm2,.sc .sel2{width:100%;height:44px;padding:0 14px;border:1px solid #3f4147;border-radius:6px;background:var(--inp,var(--bg1));color:var(--txt)}
@@ -667,11 +676,11 @@ body.dnd{cursor:grabbing}
 <div id="ov" class="hidden"></div>
 
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,sendPasswordResetEmail,reauthenticateWithCredential,EmailAuthProvider,updatePassword,verifyBeforeUpdateEmail} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,sendPasswordResetEmail,reauthenticateWithCredential,EmailAuthProvider,updatePassword,verifyBeforeUpdateEmail,deleteUser} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getDatabase,ref,push,set,get,update,onValue,onChildAdded,onChildChanged,onChildRemoved,query,limitToLast,orderByChild,equalTo,onDisconnect,remove,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-const app=initializeApp({
+const FBCFG={
   apiKey:"AIzaSyBJsPaZOArWDvpzEz5sPCxBaJe_Yf7eoTg",
   authDomain:"concord-cdc9c.firebaseapp.com",
   databaseURL:"https://concord-cdc9c-default-rtdb.firebaseio.com",
@@ -679,7 +688,8 @@ const app=initializeApp({
   storageBucket:"concord-cdc9c.firebasestorage.app",
   messagingSenderId:"663376374883",
   appId:"1:663376374883:web:7f55fe6f4bec11bea09c56"
-});
+};
+const app=initializeApp(FBCFG);
 const auth=getAuth(app), db=getDatabase(app);
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -1002,12 +1012,13 @@ async function profileView(uid){
   d.querySelector('.psince').textContent=since?new Date(since).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—';
 
   const show=()=>{ // modo visualização
-    nm.textContent=name;
+    nm.textContent=name;if(u.bot)nm.append(botTag());
     bo.textContent=bio||(isMe?'Você ainda não escreveu nada. Clique em Editar perfil.':'Nenhuma descrição.');
     bo.classList.toggle('nil',!bio);
     act.innerHTML='';foot.innerHTML='';hint.textContent='';applyPhoto(av);
     d.querySelector('.puser').textContent=(isMe?myUser:u.username)?'@'+(isMe?myUser:u.username):'';
     if(isMe){const b=el('button','b2 pri','Editar perfil');b.onclick=edit;act.append(b)}
+    else if(u.bot){hint.textContent='Este é um bot.'}
     else if(friendList[uid]){const b=el('button','b2 pri','Enviar mensagem');b.onclick=()=>openDm({uid,name}).catch(()=>{});act.append(b)}
     else{const b=el('button','b2 pri','Adicionar amigo');b.onclick=async()=>{
       try{const r=await requestTo(uid);b.textContent=r==='accepted'?'Amigos':'Pedido enviado';b.disabled=true}catch(e){hint.textContent=typeof e==='string'?e:'Não foi possível enviar o pedido.'}};act.append(b)}
@@ -1239,8 +1250,8 @@ async function joinServer(sid,inv={}){
   let roleFail=false;
   if(inv.role){ // o cargo do convite é aplicado depois da entrada; se falhar, a pessoa continua no servidor
     try{
-      const r=await get(ref(db,'servers/'+sid+'/roles/'+inv.role+'/name'));
-      if(r.exists())await update(ref(db),{['servers/'+sid+'/members/'+me.uid+'/roles/'+inv.role]:true});
+      const r=await get(ref(db,'servers/'+sid+'/roles/'+inv.role+'/name')),rb=await get(ref(db,'servers/'+sid+'/roles/'+inv.role+'/bot'));
+      if(r.exists()&&!rb.exists())await update(ref(db),{['servers/'+sid+'/members/'+me.uid+'/roles/'+inv.role]:true});
     }catch{roleFail=true}
   }
   closeModal();pickServer(sid,s.val(),inv.cid);
@@ -1504,7 +1515,7 @@ function addMsg(m,quiet){
   if(grouped){row.append(el('div','sp',hm))}else{const av=avatar(m.name,m.uid);av.classList.add('lk');av.onclick=open;row.append(av)}
   const bd=el('div','bd');
   if(m.rp){const r=el('div','rp');r.append(el('b','','@'+String(m.rp.name||'?').slice(0,40)),el('span','',String(m.rp.t||'').slice(0,100)));r.onclick=()=>jumpTo(m.rp.id);bd.append(r)}
-  if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;const rc=cur.sid?roleColor(cur.sid,m.uid):'';if(rc)nb.style.color=rc;h.append(nb,el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
+  if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;const rc=cur.sid?roleColor(cur.sid,m.uid):'';if(rc)nb.style.color=rc;h.append(nb,...(isBot(m.uid)?[botTag()]:[]),el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
   const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);bd.append(tx);tw(tx);if(onlyEmoji(m.text))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.img)bd.append(picBox(m));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
   row.append(bd);
   if(m.id){
@@ -1773,14 +1784,14 @@ function drawMembers(){
   const box=$('members');if(!me)return;fillUnames();box.innerHTML='';box.classList.remove('peer');delete box.dataset.peer;
   const dd=cur.dm&&dmList[cur.dm];
   if(dd&&!dd.group&&dd.peer)return peerPanel(box,dd.peer,dd.name);
-  const arr=Object.entries(members).map(([uid,m])=>({uid,name:m.name,st:stOf(pres[uid])}));
+  const arr=Object.entries(members).map(([uid,m])=>({uid,name:m.name,bot:!!m.bot,st:stOf(pres[uid])}));
   for(const [label,on] of [['Online',true],['Offline',false]]){
     const g=arr.filter(x=>(x.st!=='offline')===on).sort((a,b)=>a.name.localeCompare(b.name));
     if(!g.length)continue;
     box.append(el('h3','',label+' — '+g.length));
     for(const x of g){
       const r=el('div','mb'+(on?'':' off')),a=avatar(x.name,x.uid);a.append(el('span','dot '+stCls(x.st)));
-      r.append(a,el('span','',x.name));r.onclick=()=>profileView(x.uid);box.append(r);
+      r.append(a,el('span','',x.name));if(x.bot)r.append(botTag());r.onclick=()=>profileView(x.uid);box.append(r);
     }
   }
 }
@@ -1876,7 +1887,116 @@ const PAGES={
     c.append(sRow('Tamanho da fonte',null,rg,lab));
   }
 };
-const TABS=[['account','Minha conta'],['privacy','Privacidade e permissões'],['notif','Notificações'],['look','Aparência']];
+/* ---------- Bots ---------- */
+const isBot=uid=>!!(members[uid]&&members[uid].bot);
+const botTag=()=>el('span','bot-tag','BOT');
+const rnd=n=>{const a=new Uint8Array(n),k='abcdefghijkmnpqrstuvwxyz23456789';crypto.getRandomValues(a);return [...a].map(b=>k[b%32]).join('')};
+// sessão separada: o bot é uma conta do Firebase, mas criá-la não pode deslogar você
+function botSession(){const sec=initializeApp(FBCFG,'bot-'+rnd(6));return {a:getAuth(sec),bdb:getDatabase(sec),done:async()=>{try{await signOut(getAuth(sec))}catch{}try{await deleteApp(sec)}catch{}}}}
+async function createBot(name,bio){
+  const email='bot_'+rnd(14)+'@bots.concord.app',pw=rnd(32),sx=botSession();
+  try{
+    const c=await createUserWithEmailAndPassword(sx.a,email,pw),uid=c.user.uid;
+    await updateProfile(c.user,{displayName:name});
+    await update(ref(sx.bdb,'users/'+uid),{name,bot:true,owner:me.uid,bio:bio||'',createdAt:Date.now()});
+    await set(ref(db,'userBots/'+me.uid+'/'+uid),{name,token:btoa(email+':'+pw)});
+    return uid;
+  }finally{await sx.done()}
+}
+const BOT_PERMS={view:true,send:true,attach:true,react:true};
+async function addBotToServer(sid,botUid,name){ // o cargo do bot nasce com o nome dele e é exclusivo dele
+  const rid=push(ref(db,'servers/'+sid+'/roles')).key;
+  await update(ref(db),{
+    ['servers/'+sid+'/roles/'+rid]:{name,color:'',perms:BOT_PERMS,bot:botUid},
+    ['servers/'+sid+'/members/'+botUid]:{name,bot:true,roles:{[rid]:true}},
+    ['userServers/'+botUid+'/'+sid]:{name:(srvMeta[sid]||{}).name||(srvList[sid]||{}).name||'',role:rid}
+  });
+}
+async function removeBotFrom(sid,botUid){ // tirar o bot apaga o cargo dele junto
+  const roles=(await get(ref(db,'servers/'+sid+'/roles'))).val()||{};
+  const up={['servers/'+sid+'/members/'+botUid]:null,['userServers/'+botUid+'/'+sid]:null};
+  for(const [rid,r] of Object.entries(roles))if(r&&r.bot===botUid)up['servers/'+sid+'/roles/'+rid]=null;
+  await update(ref(db),up);
+}
+async function saveBot(botUid,name,bio){
+  const up={['users/'+botUid+'/name']:name,['users/'+botUid+'/bio']:bio,['userBots/'+me.uid+'/'+botUid+'/name']:name};
+  const us=(await get(ref(db,'userServers/'+botUid))).val()||{};
+  for(const [sid,v] of Object.entries(us)){up['servers/'+sid+'/members/'+botUid+'/name']=name;if(v&&v.role)up['servers/'+sid+'/roles/'+v.role+'/name']=name}
+  await update(ref(db),up);
+}
+async function deleteBot(botUid,rec){
+  const us=(await get(ref(db,'userServers/'+botUid))).val()||{};
+  for(const sid of Object.keys(us))await removeBotFrom(sid,botUid);
+  try{const [em,...pw]=atob(rec.token).split(':'),sx=botSession();try{const c=await signInWithEmailAndPassword(sx.a,em,pw.join(':'));await deleteUser(c.user)}finally{await sx.done()}}catch{}
+  await update(ref(db),{['users/'+botUid]:null,['avatars/'+botUid]:null,['userBots/'+me.uid+'/'+botUid]:null,['userServers/'+botUid]:null});
+}
+function botPhoto(id){
+  const fi=document.createElement('input');fi.type='file';fi.accept='image/*';
+  fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{const {url}=await shrink(f,128,.82,true);await set(ref(db,'avatars/'+id),url);toast('Foto salva.');openSettings()}catch{toast('Não foi possível salvar a foto.')}};
+  fi.click();
+}
+function botTokenModal(rec){
+  const d=view(`<div class="pad"><h2>Token do bot</h2><p>Quem tiver este token controla o bot. Não compartilhe com ninguém.</p><input id="tk" readonly type="password"></div><div class="foot2"><button class="b2 lnk" id="tShow">Mostrar</button><button class="b2 pri" id="tCopy">Copiar</button></div>`);
+  const tk=d.querySelector('#tk');tk.value=rec.token;
+  d.querySelector('#tShow').onclick=e=>{const h=tk.type==='password';tk.type=h?'text':'password';e.target.textContent=h?'Ocultar':'Mostrar'};
+  d.querySelector('#tCopy').onclick=async()=>{try{await navigator.clipboard.writeText(rec.token);toast('Token copiado.')}catch{tk.type='text';tk.select();toast('Selecione e copie o token.')}};
+  showModal(d);
+}
+function botAddModal(id,name,us){
+  const opts=Object.keys(srvList).filter(sid=>!us[sid]&&permIn(sid,me.uid,'manage_server'));
+  const d=view(`<div class="pad"><h2>Adicionar a um servidor</h2><p>O bot ganha um cargo só dele, com o nome dele.</p><div id="bl"></div></div>`);
+  const bl=d.querySelector('#bl');
+  if(!opts.length)bl.append(el('p','','Nenhum servidor disponível. É preciso a permissão "Gerenciar servidor".'));
+  for(const sid of opts){
+    const b=el('button','opt',(srvMeta[sid]||{}).name||(srvList[sid]||{}).name||'Servidor');b.style.marginBottom='8px';
+    b.onclick=async()=>{b.disabled=true;try{await addBotToServer(sid,id,name);closeModal();toast('Bot adicionado ao servidor.');openSettings()}catch{b.disabled=false;toast('Não foi possível adicionar o bot.')}};
+    bl.append(b);
+  }
+  showModal(d);
+}
+PAGES.bots=async c=>{
+  c.append(el('h1','','Meus bots'));
+  let list={};try{list=(await get(ref(db,'userBots/'+me.uid))).val()||{}}catch{}
+  const ids=Object.keys(list);
+  c.append(sRow('Novo bot','Bots são contas automáticas que respondem às mensagens. Você pode ter até 5.',btn('Criar bot',()=>{
+    if(ids.length>=5)return toast('Limite de 5 bots por conta.');
+    formModal('Criar bot','Escolha o nome do bot. Você pode mudar depois.',[{id:'n',label:'Nome',max:24},{id:'b',label:'Sobre o bot (opcional)',max:190}],'Criar',async v=>{
+      const n=v.n.trim();if(!n)throw 'Digite um nome.';await createBot(n,v.b.trim());
+    });
+  })));
+  if(!ids.length){c.append(el('div','sub','Você ainda não tem bots.'));return}
+  for(const id of ids){
+    let u={},us={};
+    try{[u,us]=await Promise.all([get(ref(db,'users/'+id)).then(x=>x.val()||{}),get(ref(db,'userServers/'+id)).then(x=>x.val()||{})])}catch{}
+    const rec=list[id],name=u.name||rec.name||'Bot';
+    const card=el('div','bcard'),top=el('div','btop'),info=el('div'),nl=el('div','bn',name);nl.append(botTag());
+    info.append(nl,el('div','bb',u.bio||'Sem descrição.'));top.append(avatar(name,id),info);card.append(top);
+    const act=el('div','bact');
+    act.append(
+      btn('Editar',()=>formModal('Editar bot','Mudar o nome também muda o cargo do bot nos servidores.',[{id:'n',label:'Nome',value:name,max:24},{id:'b',label:'Sobre o bot',value:u.bio||'',max:190}],'Salvar',async v=>{
+        const n=v.n.trim();if(!n)throw 'Digite um nome.';await saveBot(id,n,v.b.trim());
+      })),
+      btn('Trocar foto',()=>botPhoto(id)));
+    if(photos[id])act.append(btn('Remover foto',async()=>{try{await set(ref(db,'avatars/'+id),null);openSettings()}catch{toast('Não foi possível remover.')}}));
+    act.append(btn('Token',()=>botTokenModal(rec)),btn('Adicionar a servidor',()=>botAddModal(id,name,us)));
+    const del=btn('Excluir bot',async()=>{
+      if(!await ask('Excluir o bot "'+name+'"? Ele sai de todos os servidores e o token deixa de funcionar.','Excluir'))return;
+      try{await deleteBot(id,rec);openSettings()}catch{toast('Não foi possível excluir o bot.')}
+    },'sec');del.style.color='var(--err)';act.append(del);card.append(act);
+    const sids=Object.keys(us);
+    if(sids.length){
+      const sv=el('div','bsv','Nos servidores:');
+      for(const sid of sids){
+        const ch=el('span','chip',us[sid].name||(srvMeta[sid]||{}).name||'Servidor'),x=el('button','','×');x.title='Remover do servidor';
+        x.onclick=async()=>{if(!await ask('Tirar "'+name+'" de "'+(us[sid].name||'este servidor')+'"? O cargo do bot também some.','Remover'))return;try{await removeBotFrom(sid,id);openSettings()}catch{toast('Não foi possível remover.')}};
+        ch.append(x);sv.append(ch);
+      }
+      card.append(sv);
+    }
+    c.append(card);
+  }
+};
+const TABS=[['account','Minha conta'],['bots','Meus bots'],['privacy','Privacidade e permissões'],['notif','Notificações'],['look','Aparência']];
 function openSettings(tab){
   if(typeof tab==='string')sTab=tab;
   S.classList.remove('hidden');S.innerHTML='';
@@ -2135,7 +2255,10 @@ function srvRoles(c,sid,sel,sub){
     pop.hidden=true;cb.onclick=()=>{pop.hidden=!pop.hidden};
     const grid=el('div','pgrid');PAL.forEach(col=>{const b=el('button',col===cur_?'on':'');b.type='button';b.style.background=col;b.onclick=()=>set(ref(db,base+'/color'),col).then(again).catch(fail);grid.append(b)});
     row.append(def,cb,grid);main.append(row,pop);
-    const del=btn('Excluir cargo',async()=>{
+    const del=r.bot?btn('Remover bot do servidor',async()=>{
+      if(!await ask('Tirar o bot "'+r.name+'" do servidor? O cargo dele também some.','Remover'))return;
+      try{await removeBotFrom(sid,r.bot);openServerSettings(sid,'cargos')}catch{toast('Não foi possível remover o bot.')}
+    },'sec'):btn('Excluir cargo',async()=>{
       if(!await ask('Excluir o cargo "'+r.name+'"?','Excluir'))return;
       try{await update(ref(db),{[base]:null});openServerSettings(sid,'cargos')}catch{toast('Não foi possível excluir o cargo.')}
     },'sec');del.style.color='var(--err)';del.style.marginTop='32px';main.append(del);
@@ -2146,6 +2269,9 @@ function srvRoles(c,sid,sel,sub){
       main.append(el('h3','pgh'+(gi||ev?'':' first'),title));
       keys.forEach(k=>main.append(sRow(PERMS[k],PDESC[k],sw(perms[k],v=>{perms[k]=v;set(ref(db,base+'/perms'),{...perms}).catch(fail)}))));
     });
+  }else if(r.bot){
+    const u=((srvMeta[sid]||{}).members||{})[r.bot]||{},sx=sw(true,()=>{});sx.querySelector('input').disabled=true;
+    main.append(el('div','sub','Este cargo é exclusivo do bot e não pode ser dado a outras pessoas. Para tirá-lo, remova o bot do servidor.'),sRow(u.name||r.name||'Bot','',sx));
   }else{
     members.sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name))).forEach(([uid,u])=>{
       main.append(sRow(u.name||'?','',sw(!!(u.roles||{})[sel],v=>set(ref(db,'servers/'+sid+'/members/'+uid+'/roles/'+sel),v?true:null).then(again).catch(fail))));
