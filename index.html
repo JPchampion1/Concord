@@ -874,6 +874,17 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 .nfont{width:100%;height:38px;background:var(--inp);color:var(--txt);border:0;border-radius:4px;padding:0 8px}
 .nprev{margin:10px 0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
 .pside{overflow-y:auto}
+#me{gap:4px}
+#me button.mev,#me button.mevd{flex:none;display:grid;place-items:center;font-size:18px;padding:5px 3px}
+#me button.mevd{font-size:11px;padding:5px 0;margin-left:-4px}
+#me button.off{color:var(--err)}
+#devmenu{position:fixed;z-index:45;width:260px;max-height:60vh;overflow:auto;background:#111214;color:var(--txt);border:1px solid #2b2d31;border-radius:8px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#devmenu h4{margin:6px 8px;font-size:12px;color:var(--mut)}
+#devmenu button{display:block;width:100%;text-align:left;background:none;color:inherit;border:0;border-radius:4px;padding:8px;cursor:pointer}
+#devmenu button:hover{background:var(--hov)}
+#devmenu button.on{color:var(--brand);font-weight:600}
+#devmenu input{width:100%;accent-color:var(--brand)}
+#devmenu small{display:block;padding:8px;color:var(--mut)}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -963,6 +974,9 @@ const auth=getAuth(app), db=getDatabase(app);
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const ICON={
+  head:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
+  headoff:'<path d="M4 15v-3a8 8 0 0 1 16 0v3M3 3l18 18"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>',
   minimize:'<path d="M4 14h6v6M10 14l-7 7M20 10h-6V4M14 10l7-7"/>',
   expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7M3 21l7-7"/>',
   mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -3716,6 +3730,66 @@ function unlockAudio(){
   if(call){call.ac?.resume();Object.values(call.peers).forEach(p=>{if(p.audio.srcObject)p.audio.play().catch(()=>{})})}
 }
 document.addEventListener('pointerdown',unlockAudio,true);
+/* ---------- microfone, fone e dispositivos ---------- */
+let selfMute=false,selfDeaf=false,devMenu=null;
+const micOpt=()=>P.mic?{deviceId:{ideal:P.mic}}:true;
+function tune(a){a.muted=selfDeaf;a.volume=P.vol??1;if(P.out&&a.setSinkId)a.setSinkId(P.out).catch(()=>{})}
+function applyVoice(){
+  if(call){call.muted=selfMute||selfDeaf;call.stream.getAudioTracks().forEach(t=>t.enabled=!call.muted);Object.values(call.peers).forEach(p=>tune(p.audio))}
+  paintMeVoice();paintCall();
+}
+function setMuted(v){selfMute=v;if(!v)selfDeaf=false;v?sfx(420,300):sfx(300,420);applyVoice()}
+function setDeaf(v){selfDeaf=v;v?sfx(360,240):sfx(240,360);applyVoice()}
+const meMic=ib('mev','mic'),meMicD=ib('mevd','chev'),meEar=ib('mev','head'),meEarD=ib('mevd','chev');
+meMicD.title='Dispositivo de entrada';meEarD.title='Dispositivo de saída';
+$('setBtn').before(meMic,meMicD,meEar,meEarD);
+function paintMeVoice(){
+  const m=selfMute||selfDeaf;
+  meMic.innerHTML=ic(m?'micoff':'mic');meMic.title=m?'Desmutar':'Mutar';meMic.classList.toggle('off',m);
+  meEar.innerHTML=ic(selfDeaf?'headoff':'head');meEar.title=selfDeaf?'Ativar o som':'Desativar o som';meEar.classList.toggle('off',selfDeaf);
+}
+meMic.onclick=()=>setMuted(!(selfMute||selfDeaf));meEar.onclick=()=>setDeaf(!selfDeaf);
+async function switchMic(id){
+  P.mic=id;saveP();const k=call;if(!k)return;
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:micOpt()});
+    if(call!==k)return st.getTracks().forEach(t=>t.stop());
+    const tr=st.getAudioTracks()[0];tr.enabled=!k.muted;
+    for(const p of Object.values(k.peers))await p.pc.getSenders().find(x=>x.track?.kind==='audio')?.replaceTrack(tr);
+    k.stream.getTracks().forEach(t=>t.stop());k.stream=st;meter(k,k.uid,st);
+  }catch{toast('Não consegui trocar o microfone.')}
+}
+const closeDev=()=>{devMenu?.remove();devMenu=null};
+async function devices(kind,anchor){
+  const again=devMenu?.dataset.kind===kind;closeDev();if(again)return;
+  const box=devMenu=el('div','');box.id='devmenu';box.dataset.kind=kind;document.body.append(box);
+  const input=kind==='audioinput';
+  box.append(el('h4','',input?'Dispositivo de entrada':'Dispositivo de saída'));
+  const place=()=>{const r=anchor.getBoundingClientRect();box.style.left=Math.max(8,Math.min(r.left-100,innerWidth-268))+'px';box.style.bottom=(innerHeight-r.top+8)+'px'};place();
+  let list=[];
+  try{
+    list=await navigator.mediaDevices.enumerateDevices();
+    if(!list.some(d=>d.label)){(await navigator.mediaDevices.getUserMedia({audio:true})).getTracks().forEach(t=>t.stop());list=await navigator.mediaDevices.enumerateDevices()}
+  }catch{}
+  if(devMenu!==box)return;
+  const mine=list.filter(d=>d.kind===kind&&d.deviceId),sel=input?P.mic:P.out;
+  if(!input&&!('setSinkId' in HTMLMediaElement.prototype))box.append(el('small','','Este navegador não deixa escolher a saída.'));
+  else if(!mine.length)box.append(el('small','','Nenhum dispositivo encontrado. Confira a permissão do microfone.'));
+  else mine.forEach((d,i)=>{
+    const b=el('button',d.deviceId===sel||(!sel&&!i)?'on':'',d.label||'Dispositivo '+(i+1));
+    b.onclick=()=>{closeDev();if(input)switchMic(d.deviceId);else{P.out=d.deviceId;saveP();applyVoice()}};box.append(b);
+  });
+  if(!input){
+    const v=document.createElement('input');v.type='range';v.min=0;v.max=1;v.step=.01;v.value=P.vol??1;
+    v.oninput=()=>{P.vol=+v.value;saveP();if(call)Object.values(call.peers).forEach(p=>tune(p.audio))};
+    box.append(el('h4','','Volume de saída'),v);
+  }
+  place();
+}
+meMicD.onclick=e=>{e.stopPropagation();devices('audioinput',meMicD)};
+meEarD.onclick=e=>{e.stopPropagation();devices('audiooutput',meEarD)};
+document.addEventListener('pointerdown',e=>{if(devMenu&&!devMenu.contains(e.target)&&e.target.closest('.mevd')===null)closeDev()});
+paintMeVoice();
 function meter(k,id,stream){
   const a=k.ac.createAnalyser();a.fftSize=512;k.ac.createMediaStreamSource(stream).connect(a);k.meters[id]=a;
 }
@@ -3747,7 +3821,7 @@ function paintMini(on){
 function controls(){
   const box=el('div','ctrls');
   const m=ib('cbtn'+(call.muted?' off':''),call.muted?'micoff':'mic');m.title=call.muted?'Desmutar':'Mutar';
-  m.onclick=()=>{call.muted=!call.muted;call.muted?sfx(420,300):sfx(300,420);call.stream.getAudioTracks().forEach(t=>t.enabled=!call.muted);paintCall()};
+  m.onclick=()=>setMuted(!call.muted);
   const h=ib('cbtn hang','phone');h.title='Desligar';h.onclick=leaveCall;
   box.append(m,h);return box;
 }
@@ -3815,11 +3889,12 @@ async function joinCall(){
   const c=callCtx();if(!c||joining||call?.room===c.room)return;
   if(!(await confirmLeave()))return;
   joining=true;let stream;
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:micOpt()})}
   catch(e){joining=false;return toast('Não consegui acessar o microfone.')}
   const uid=me.uid,s=Math.random().toString(36).slice(2),mine=ref(db,c.room+'/'+uid),inbox=ref(db,c.sig+'/'+uid);
   mini=false;
-  const k=call={...c,uid,s,stream,mine,inbox,peers:{},people:{},un:[],done:new Set(),shown:new Set(),q:Promise.resolve(),muted:false};
+  const k=call={...c,uid,s,stream,mine,inbox,peers:{},people:{},un:[],done:new Set(),shown:new Set(),q:Promise.resolve(),muted:selfMute||selfDeaf};
+  stream.getAudioTracks().forEach(t=>t.enabled=!k.muted);
   const fail=()=>{leaveCall();toast('Erro na call. Confira as regras do Firebase.')};
   try{
     await remove(inbox);
@@ -3865,7 +3940,7 @@ async function joinCall(){
 const sendSig=(k,to,data)=>{const p=k.peers[to];if(p&&call===k)push(ref(db,k.sig+'/'+to+'/'+k.uid),{s:k.s,t:p.s,d:JSON.stringify(data)}).catch(console.error)};
 function makePeer(k,id,s){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),audio=new Audio();
-  audio.autoplay=true;audio.playsInline=true;document.body.append(audio);
+  audio.autoplay=true;audio.playsInline=true;tune(audio);document.body.append(audio);
   const p=k.peers[id]={pc,audio,s,ice:[]};
   k.stream.getTracks().forEach(t=>pc.addTrack(t,k.stream));
   pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>toast('Toque na tela pra liberar o som.'));meter(k,id,e.streams[0])};
