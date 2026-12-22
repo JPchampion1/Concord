@@ -825,6 +825,45 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 #lobby{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;background:linear-gradient(160deg,#2f7d32,#14401b);color:#fff}
 #lobby[hidden]{display:none}
 #lobby button{margin-top:8px;padding:12px 22px;border:0;border-radius:8px;background:#fff;color:#14401b;font-weight:700;cursor:pointer}
+#callbar.dmstage{flex-direction:column;justify-content:center;background:#000;padding:20px;gap:16px}
+.circles{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.circles .av{width:80px;height:80px;font-size:30px}
+.circles .av.talk{box-shadow:0 0 0 3px #000,0 0 0 6px #23a55a}
+.ctrls{display:flex;gap:12px;justify-content:center}
+#callbar .cbtn,#lobby .cbtn{margin:0;width:56px;height:44px;padding:0;display:grid;place-items:center;border-radius:12px;border:1px solid #2b2d31;background:#111214;color:#fff;font-size:22px;cursor:pointer}
+#callbar .cbtn.off,#lobby .cbtn.off{color:var(--err)}
+#callbar .cbtn.hang,#lobby .cbtn.hang{background:#da373c;border-color:#da373c;width:66px}
+.cbtn.hang svg{transform:rotate(135deg)}
+#lobby.stage{background:#000;justify-content:space-between;padding:12px;overflow:auto}
+.tiles{flex:1;width:100%;display:flex;flex-wrap:wrap;gap:8px;align-content:center;justify-content:center}
+.tile{position:relative;flex:1 1 280px;max-width:520px;aspect-ratio:16/9;border-radius:8px;display:grid;place-items:center;border:3px solid transparent}
+.tile.talk{border-color:#23a55a}
+.tile .av{width:80px;height:80px;font-size:30px}
+.tile span{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;font-size:13px}
+.tile.invite{background:linear-gradient(#36102f,#000 70%)}
+#lobby .tile.invite button{margin:0;background:#111214;color:#fff;border:1px solid #2b2d31}
+#minicall{position:fixed;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;background:#111214;border:1px solid #2b2d31;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:220px}
+#minicall[hidden]{display:none}
+#minicall .circles{gap:10px}
+#minicall .circles .av{width:36px;height:36px;font-size:15px}
+#minicall .ctrls{gap:6px}
+.cbtn{width:56px;height:44px;display:grid;place-items:center;border-radius:12px;border:1px solid #2b2d31;background:#111214;color:#fff;cursor:pointer}
+#minicall .cbtn{width:42px;height:34px;padding:0;border-radius:8px;font-size:18px}
+#minicall .cbtn.off{color:var(--err)}
+#minicall .cbtn.hang{background:#da373c;border-color:#da373c}
+@keyframes cPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes cUp{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes cPulse{0%{box-shadow:0 0 0 0 rgba(35,165,90,.7)}100%{box-shadow:0 0 0 22px rgba(35,165,90,0)}}
+.enter{animation:cPop .35s cubic-bezier(.2,1.4,.4,1)}
+#minicall{animation:cUp .3s ease-out}
+#ring>div{animation:cUp .3s ease-out}
+#ring .av{animation:cPulse 1.2s infinite}
+.circles .av{transition:box-shadow .15s}
+.tile{transition:border-color .15s}
+.cbtn{transition:transform .12s,filter .12s}
+.cbtn:hover{filter:brightness(1.3);transform:translateY(-2px)}
+.cbtn:active{transform:scale(.9)}
+@media(prefers-reduced-motion:reduce){.enter,#minicall,#ring>div,#ring .av{animation:none}.cbtn{transition:none}}
 </style>
 </head>
 <body>
@@ -913,6 +952,10 @@ const auth=getAuth(app), db=getDatabase(app);
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const ICON={
+  minimize:'<path d="M4 14h6v6M10 14l-7 7M20 10h-6V4M14 10l7-7"/>',
+  expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7M3 21l7-7"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  micoff:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/>',
   chat:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>',
   phone:'<path d="M22 17v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3l2 5-2 2a15 15 0 0 0 8 8l2-2z"/>',
   voice:'<path d="M11 5 6 9H3v6h3l5 4zM15 9a4 4 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/>',
@@ -3590,31 +3633,96 @@ onAuthStateChanged(auth,u=>{
     },()=>{});
   });
 });
-let voiceChat=null,call=null,callUn=null,callView=null,callSeen={};
+let mini=false,voiceChat=null,call=null,callUn=null,callView=null,callSeen={};
 const callBar=el('div','');callBar.id='callbar';$('top').after(callBar);
+const float=el('div','');float.id='minicall';float.hidden=true;document.body.append(float);
 const lobby=el('div','');lobby.id='lobby';lobby.hidden=true;callBar.after(lobby);
 const callCtx=()=>cur.dm?{room:'dmCalls/'+cur.dm,sig:'dmSignals/'+cur.dm}:cur.sid&&cur.cid&&lastChs[cur.cid]?.type==='voice'?{room:'voice/'+cur.sid+'/'+cur.cid,sig:'voiceSignals/'+cur.sid+'/'+cur.cid}:null;
+let sfxAc=null;
+function sfx(...notes){
+  sfxAc=sfxAc||new AudioContext();sfxAc.resume();
+  notes.forEach((f,i)=>{const t=sfxAc.currentTime+i*.11,o=sfxAc.createOscillator(),g=sfxAc.createGain();
+    o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.22);
+    o.connect(g).connect(sfxAc.destination);o.start(t);o.stop(t+.24)});
+}
+function meter(k,id,stream){
+  const a=k.ac.createAnalyser();a.fftSize=512;k.ac.createMediaStreamSource(stream).connect(a);k.meters[id]=a;
+}
+function listen(k){
+  const buf=new Uint8Array(512);
+  k.vu=setInterval(()=>{for(const [id,a] of Object.entries(k.meters)){
+    a.getByteTimeDomainData(buf);
+    const v=Math.sqrt(buf.reduce((t,x)=>t+(x-128)**2,0)/buf.length),on=v>4&&!(id===k.uid&&k.muted);
+    document.querySelectorAll('[data-u="'+CSS.escape(id)+'"]').forEach(e=>e.classList.toggle('talk',on));
+  }},100);
+}
+async function expandCall(){
+  const k=call;if(!k)return;mini=false;voiceChat=null;
+  const [type,a,b]=k.room.split('/');
+  if(type==='dmCalls'){const d=(await get(ref(db,'userDms/'+me.uid+'/'+a))).val();if(d)openDmView(a,d)}
+  else{if(cur.sid===a&&un.ch)pickChannel(b,lastChs[b]?.name||'');else pickServer(a,(srvMeta[a]||srvList[a]||{}).name||'',b)}
+  paintCall();
+}
+function minimizable(){
+  const c=controls(),m=ib('cbtn','minimize');m.title='Deixar em segundo plano';
+  m.onclick=()=>{if(cur.dm)mini=true;else voiceChat=cur.cid;paintCall()};c.prepend(m);return c;
+}
+function paintMini(on){
+  float.hidden=!on;float.innerHTML='';
+  if(!on)return;
+  const c=controls(),x=ib('cbtn','expand');x.title='Voltar pra chamada';x.onclick=expandCall;c.prepend(x);
+  float.append(people(false),c);
+}
+function controls(){
+  const box=el('div','ctrls');
+  const m=ib('cbtn'+(call.muted?' off':''),call.muted?'micoff':'mic');m.title=call.muted?'Desmutar':'Mutar';
+  m.onclick=()=>{call.muted=!call.muted;call.muted?sfx(420,300):sfx(300,420);call.stream.getAudioTracks().forEach(t=>t.enabled=!call.muted);paintCall()};
+  const h=ib('cbtn hang','phone');h.title='Desligar';h.onclick=leaveCall;
+  box.append(m,h);return box;
+}
+function people(tiles){
+  const box=el('div',tiles?'tiles':'circles');
+  for(const [id,p] of Object.entries(call.people)){
+    const a=avatar(p.name,id);a.title=p.name;const novo=!call.shown.has(id);call.shown.add(id);
+    if(!tiles){a.dataset.u=id;if(novo)a.classList.add('enter');box.append(a);continue}
+    const t=el('div','tile');t.dataset.u=id;if(novo)t.classList.add('enter');t.style.background='color-mix(in srgb,'+colorOf(id)+' 30%,#222)';t.append(a,el('span','',p.name));box.append(t);
+  }
+  return box;
+}
 function paintLobby(){
   const c=!cur.dm&&cur.sid&&lastChs[cur.cid],show=!!c&&c.type==='voice'&&voiceChat!==cur.cid;
-  $('main').classList.toggle('lobby',show);lobby.hidden=!show;lobby.innerHTML='';
+  $('main').classList.toggle('lobby',show);lobby.hidden=!show;lobby.innerHTML='';lobby.classList.remove('stage');
   if(!show)return false;
-  const here=call?.room==='voice/'+cur.sid+'/'+cur.cid,n=Object.keys((here?call.people:callSeen)||{}).length;
+  const here=call?.room==='voice/'+cur.sid+'/'+cur.cid;
+  lobby.classList.toggle('stage',here);
+  if(here){
+    const g=people(true);
+    if(Object.keys(call.people).length<2){const t=el('div','tile invite'),b=el('button','','Convidar para voz');b.onclick=inviteView;t.append(b);g.append(t)}
+    lobby.append(g,minimizable());return true;
+  }
+  const n=Object.keys((here?call.people:callSeen)||{}).length;
   lobby.append(el('h2','',c.name),el('p','',n===1?'1 pessoa na sala':n+' pessoas na sala'));
-  if(here)lobby.append(el('p','','Você está na sala.'));
-  else{const b=el('button','','Entrar na sala de voz');b.onclick=async()=>{await leaveCall();joinCall()};lobby.append(b)}
+  {const b=el('button','','Entrar na sala de voz');b.onclick=async()=>{await leaveCall();joinCall()};lobby.append(b)}
   return true;
 }
 function paintCall(){
-  callBar.innerHTML='';
-  if(paintLobby()&&!call){callBar.hidden=true;return}
+  callBar.innerHTML='';callBar.classList.remove('dmstage');
+  if(!call)paintMini(false);
+  if(paintLobby()&&(!call||lobby.classList.contains('stage'))){callBar.hidden=true;return}
   const c=callCtx(),here=call&&c&&call.room===c.room;
   const list=Object.values((call?call.people:callSeen)||{}).map(p=>p.name).join(', ');
+  if(call){
+    const small=!here||(cur.dm?mini:!lobby.classList.contains('stage'));
+    paintMini(small);
+    if(small){callBar.hidden=true;return}
+  }
   if(!call&&(!c||(cur.dm&&!list))){callBar.hidden=true;return}
   callBar.hidden=false;
+  if(here&&cur.dm){callBar.classList.add('dmstage');callBar.append(people(false),minimizable());return}
   callBar.append(el('span','',call?(here?'Em chamada: ':'Chamada em outro chat: ')+list:list?'Na chamada: '+list:''));
   const bt=(t,f)=>{const b=el('button','',t);b.onclick=f;callBar.append(b)};
   if(!call)bt('Entrar',joinCall);
-  else{bt(call.muted?'Desmutar':'Mutar',()=>{call.muted=!call.muted;call.stream.getAudioTracks().forEach(t=>t.enabled=!call.muted);paintCall()});bt('Desligar',leaveCall)}
+  else{callBar.append(controls())}
 }
 function watchCall(){
   const c=callCtx(),key=c?c.room:null;
@@ -3633,7 +3741,8 @@ async function joinCall(){
   try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
   catch(e){joining=false;return toast('Não consegui acessar o microfone.')}
   const uid=me.uid,s=Math.random().toString(36).slice(2),mine=ref(db,c.room+'/'+uid),inbox=ref(db,c.sig+'/'+uid);
-  const k=call={...c,uid,s,stream,mine,inbox,peers:{},people:{},un:[],done:new Set(),q:Promise.resolve(),muted:false};
+  mini=false;
+  const k=call={...c,uid,s,stream,mine,inbox,peers:{},people:{},un:[],done:new Set(),shown:new Set(),q:Promise.resolve(),muted:false};
   const fail=()=>{leaveCall();toast('Erro na call. Confira as regras do Firebase.')};
   try{
     await remove(inbox);
@@ -3641,12 +3750,21 @@ async function joinCall(){
     await onDisconnect(inbox).remove();
     const dm=c.room.startsWith('dmCalls/'),ring=dm&&!Object.keys((await get(ref(db,c.room))).val()||{}).some(i=>i!==uid);
     k.dm=dm;k.one=dm&&!c.room.slice(8).startsWith('-');k.ring=ring;
+    k.ac=new AudioContext();k.meters={};meter(k,uid,stream);listen(k);
     await set(mine,{name:myName(),s,...(ring?{ring:true}:{})});
+    if(call===k)sfx(440,587,880);
+    if(ring)k.back=setInterval(()=>{if(!k.answered)sfx(480,480)},2500);
     if(ring)k.timer=setTimeout(()=>{if(call===k&&!k.answered){leaveCall();toast('Ninguém atendeu.')}},30000);
     if(call!==k)return;
     k.un.push(onValue(ref(db,c.room),snap=>{
       if(call!==k)return;
-      k.people=snap.val()||{};
+      const old=k.loaded?Object.keys(k.people):null;
+      k.people=snap.val()||{};k.loaded=true;
+      if(old){
+        if(Object.keys(k.people).some(i=>i!==uid&&!old.includes(i)))sfx(587,880);
+        else if(old.some(i=>i!==uid&&!k.people[i]))sfx(587,392);
+      }
+      k.shown.forEach(i=>{if(!k.people[i])k.shown.delete(i)});
       for(const id in k.peers)if(!k.people[id]||k.people[id].s!==k.peers[id].s)dropPeer(k,id);
       for(const id in k.people)if(id!==uid&&!k.peers[id]){
         const p=makePeer(k,id,k.people[id].s);
@@ -3673,12 +3791,12 @@ function makePeer(k,id,s){
   audio.autoplay=true;
   const p=k.peers[id]={pc,audio,s,ice:[]};
   k.stream.getTracks().forEach(t=>pc.addTrack(t,k.stream));
-  pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>{})};
+  pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>{});meter(k,id,e.streams[0])};
   pc.onicecandidate=e=>{if(e.candidate&&k.peers[id]===p)sendSig(k,id,{ice:e.candidate.toJSON()})};
   pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')toast('Não deu pra conectar com alguém da call.')};
   return p;
 }
-function dropPeer(k,id){const p=k.peers[id];p.pc.close();p.audio.srcObject=null;delete k.peers[id]}
+function dropPeer(k,id){const p=k.peers[id];p.pc.close();p.audio.srcObject=null;delete k.peers[id];delete k.meters?.[id]}
 async function onSig(k,from,m){
   if(call!==k)return;
   let p=k.peers[from];
@@ -3695,7 +3813,7 @@ async function onSig(k,from,m){
 }
 async function leaveCall(){
   const k=call;if(!k)return;
-  call=null;clearTimeout(k.timer);k.un.forEach(f=>f());
+  call=null;clearTimeout(k.timer);clearInterval(k.back);sfx(660,440,294);clearInterval(k.vu);k.ac?.close().catch(()=>{});k.un.forEach(f=>f());
   Object.keys(k.peers).forEach(id=>dropPeer(k,id));
   k.stream.getTracks().forEach(t=>t.stop());
   callView=null;watchCall();paintCall();
