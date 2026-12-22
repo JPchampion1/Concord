@@ -613,6 +613,17 @@ body.dnd{cursor:grabbing}
 .rg2 .pgh.first{margin-top:0;padding-top:0;border-top:0}
 .rg2 .sr,#pvRows .sr{padding:16px 0;border-bottom:1px solid #3f4147}
 .rg2 .sr:last-child,#pvRows .sr:last-child{border-bottom:0}
+.stag{display:inline-flex;align-items:center;gap:3px;margin-right:8px;padding:0 4px;border-radius:4px;background:var(--hov);font-size:12px;font-weight:600;line-height:18px;color:var(--txt);vertical-align:middle;flex:none}
+.stag:empty{display:none}
+.stag img,.tgbtn img{width:14px;height:14px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,40px);gap:2px}
+.tgrid button{width:40px;height:40px;padding:6px;background:none;border-radius:4px;font-size:24px;line-height:1}
+.tgrid button:hover{background:var(--hov)}
+.tgrid img,.tgbtn img{display:block;margin:auto}
+.tgrid img{width:28px;height:28px}
+.tgrow{display:flex;gap:8px;align-items:center}
+.tgrow .tgbtn{width:44px;height:40px;flex:none;border-radius:4px;background:var(--inp);font-size:22px}
+.tgrow .tgbtn img{width:26px;height:26px}
 </style>
 </head>
 <body>
@@ -841,7 +852,7 @@ onAuthStateChanged(auth,u=>{
   me=u;
   $('auth').classList.toggle('hidden',!!u);
   $('app').classList.toggle('hidden',!u);
-  if(!u){stopBots();['srv','ch','mem','msg','dm','fr','rq'].forEach(stop);friendList={};reqList={};myUser='';cur={sid:null,cid:null};return}
+  if(!u){stopBots();tagStop();['srv','ch','mem','msg','dm','fr','rq'].forEach(stop);friendList={};reqList={};myUser='';cur={sid:null,cid:null};return}
   const name=u.displayName||u.email.split('@')[0];
   $('meName').textContent=name;
   $('meAv').replaceWith(Object.assign(avatar(name,u.uid),{id:'meAv'}));
@@ -1014,7 +1025,7 @@ async function profileView(uid){
   d.querySelector('.psince').textContent=since?new Date(since).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—';
 
   const show=()=>{ // modo visualização
-    nm.textContent=name;if(u.bot)nm.append(botTag());
+    nm.textContent=name;nm.append(u.bot?botTag():tagEl(uid));
     bo.textContent=bio||(isMe?'Você ainda não escreveu nada. Clique em Editar perfil.':'Nenhuma descrição.');
     bo.classList.toggle('nil',!bio);
     act.innerHTML='';foot.innerHTML='';hint.textContent='';applyPhoto(av);
@@ -1517,7 +1528,7 @@ function addMsg(m,quiet){
   if(grouped){row.append(el('div','sp',hm))}else{const av=avatar(m.name,m.bot||m.uid);av.classList.add('lk');av.onclick=open;row.append(av)}
   const bd=el('div','bd');
   if(m.rp){const r=el('div','rp');r.append(el('b','','@'+String(m.rp.name||'?').slice(0,40)),el('span','',String(m.rp.t||'').slice(0,100)));r.onclick=()=>jumpTo(m.rp.id);bd.append(r)}
-  if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;const rc=cur.sid?roleColor(cur.sid,m.bot||m.uid):'';if(rc)nb.style.color=rc;h.append(nb,...(m.bot||isBot(m.uid)?[botTag()]:[]),el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
+  if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;const rc=cur.sid?roleColor(cur.sid,m.bot||m.uid):'';if(rc)nb.style.color=rc;h.append(nb,...(m.bot||isBot(m.uid)?[botTag()]:[tagEl(m.uid)]),el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
   const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);bd.append(tx);tw(tx);if(onlyEmoji(m.text))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.img)bd.append(picBox(m));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
   row.append(bd);
   if(m.id){
@@ -1761,6 +1772,55 @@ function pollView(){
   showModal(d);
 }
 
+/* ---------- Tags de servidor ---------- */
+let userTag={},srvTag={},tagMem={},tagUn=[];
+const tagWatch=(path,cb)=>tagUn.push(onValue(ref(db,path),s=>{cb(s.val());paintTags()},()=>{}));
+function tagStop(){tagUn.forEach(f=>f());tagUn=[];userTag={};srvTag={};tagMem={}}
+function fillTag(n){
+  const uid=n.dataset.tagUid,sid=userTag[uid],g=sid&&srvTag[sid];
+  n.innerHTML='';n.title='';
+  if(!g||!g.t||!tagMem[sid+'/'+uid])return;
+  n.append(el('span','',String(g.e||'').slice(0,16)),el('span','',String(g.t).slice(0,4)));
+  n.title=(srvMeta[sid]||{}).name||'Tag de servidor';tw(n);
+}
+function paintTags(){document.querySelectorAll('.stag[data-tag-uid]').forEach(fillTag)}
+function loadTag(sid,uid){
+  if(!(sid in srvTag)){srvTag[sid]=null;tagWatch('servers/'+sid+'/tag',v=>srvTag[sid]=v)}
+  const k=sid+'/'+uid;
+  if(!(k in tagMem)){tagMem[k]=false;tagWatch('servers/'+sid+'/members/'+uid+'/name',v=>tagMem[k]=v!==null)}
+}
+function tagEl(uid){
+  const n=el('span','stag');n.dataset.tagUid=uid;
+  if(!(uid in userTag)){userTag[uid]=null;tagWatch('users/'+uid+'/tagSid',v=>{userTag[uid]=v;if(v)loadTag(v,uid)})}
+  fillTag(n);return n;
+}
+const wearTag=sid=>set(ref(db,'users/'+me.uid+'/tagSid'),sid);
+async function tagChooser(){
+  let atual=null;try{atual=(await get(ref(db,'users/'+me.uid+'/tagSid'))).val()}catch{}
+  const d=view('<div class="pad"><h2>Tag de servidor</h2><p>Escolha qual tag aparece ao lado do seu nome.</p><div class="ulist"></div></div>'),l=d.querySelector('.ulist');
+  const row=(sid,label,g)=>{const b=el('button','urow');b.type='button';
+    if(g){const t=el('span','stag');t.append(el('span','',g.e),el('span','',g.t));tw(t);b.append(t)}
+    b.append(el('span','',label+(sid===atual?' ✓':'')));
+    b.onclick=()=>wearTag(sid).then(closeModal).catch(()=>toast('Não foi possível salvar a tag.'));l.append(b)};
+  row(null,'Nenhuma');
+  for(const sid of Object.keys(srvList)){const m=srvMeta[sid];if(m&&m.tag&&m.tag.t)row(sid,m.name,m.tag)}
+  showModal(d);
+}
+function tagEmojiPicker(onPick){
+  const d=view('<div class="pad"><h2>Símbolo da tag</h2><input placeholder="Buscar emoji"><div class="ulist"></div></div>'),q=d.querySelector('input'),l=d.querySelector('.ulist');
+  const draw=()=>{
+    const n=norm(q.value.trim());l.innerHTML='';
+    for(const [cat,list] of EMO){
+      const found=list.filter(e=>!n||norm(e[1]+' '+e[2]).includes(n));if(!found.length)continue;
+      const g=el('div','tgrid');
+      for(const e of found){const b=el('button','',e[0]);b.type='button';b.title=e[1]||'';b.onclick=()=>{closeModal();onPick(e[0])};g.append(b)}
+      l.append(el('h4','',cat),g);
+    }
+    tw(l);
+  };
+  q.oninput=draw;showModal(d);draw();
+}
+
 /* ---------- Membros ---------- */
 const peerCache={};
 function peerPanel(box,uid,fallback){
@@ -1793,7 +1853,7 @@ function drawMembers(){
     box.append(el('h3','',label+' — '+g.length));
     for(const x of g){
       const r=el('div','mb'+(on?'':' off')),a=avatar(x.name,x.uid);a.append(el('span','dot '+stCls(x.st)));
-      r.append(a,el('span','',x.name));if(x.bot)r.append(botTag());r.onclick=()=>profileView(x.uid);box.append(r);
+      r.append(a,el('span','',x.name));r.append(x.bot?botTag():tagEl(x.uid));r.onclick=()=>profileView(x.uid);box.append(r);
     }
   }
 }
@@ -1835,6 +1895,7 @@ const PAGES={
     let u={};try{u=(await get(ref(db,'users/'+me.uid))).val()||{}}catch{}
     c.append(el('h1','','Minha conta'));
     c.append(sRow('Perfil','Foto e "Sobre mim".',btn('Editar perfil',()=>profileView(me.uid))));
+    c.append(sRow('Tag de servidor','A tag que aparece ao lado do seu nome.',btn('Escolher',tagChooser)));
     c.append(sRow('Nome de exibição','O nome que as pessoas veem nas mensagens.',el('span','val',myName()),
       btn('Editar',()=>formModal('Nome de exibição','Pode ser diferente do seu @ e pode se repetir.',[{id:'n',label:'Nome',value:myName(),max:24}],'Salvar',async v=>{
         const n=v.n.trim();if(!n)throw 'Digite um nome.';await saveProfile(n,u.bio||'')}))));
@@ -2472,7 +2533,7 @@ async function delServer(sid){
 }
 function srvProfile(c,sid){
   const m=srvMeta[sid];
-  const saved={name:m.name,icon:m.icon||null,banner:m.banner||0,traits:(Array.isArray(m.traits)?m.traits:[]).filter(Boolean).slice(0,5).map(t=>({e:t.e||'😊',t:t.t||''}))};
+  const saved={name:m.name,icon:m.icon||null,banner:m.banner||0,traits:(Array.isArray(m.traits)?m.traits:[]).filter(Boolean).slice(0,5).map(t=>({e:t.e||'😊',t:t.t||''})),tag:{t:(m.tag&&m.tag.t)||'',e:(m.tag&&m.tag.e)||'🔥'}};
   while(saved.traits.length<5)saved.traits.push({e:'😊',t:''});
   const d=JSON.parse(JSON.stringify(saved));let iconUrl=null,iconFile=null;
   const wrap=el('div','sp'),left=el('div'),pv=el('div','pv');
@@ -2480,7 +2541,8 @@ function srvProfile(c,sid){
     <div class="blk"><h4>Nome</h4><input class="nm" maxlength="32" autocomplete="off"></div>
     <div class="blk"><h4>Ícone</h4><div class="sub" style="margin-bottom:12px">Recomendamos uma imagem de, pelo menos, 512x512.</div><div class="btns"></div></div>
     <div class="blk"><h4>Faixa</h4><div class="bnr"></div></div>
-    <div class="blk"><h4>Características</h4><div class="sub" style="margin-bottom:12px">Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</div><div class="trs"></div></div>`;
+    <div class="blk"><h4>Características</h4><div class="sub" style="margin-bottom:12px">Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</div><div class="trs"></div></div>
+    <div class="blk"><h4>Tag do servidor</h4><div class="sub" style="margin-bottom:12px">Até 4 letras ou números e um emoji. Deixe o texto vazio para não ter tag.</div><div class="tgrow"></div><div class="btns" style="margin-top:12px"></div></div>`;
   const bar=el('div','sbar'),dirty=()=>bar.classList.toggle('on',iconFile!==null||JSON.stringify(d)!==JSON.stringify(saved));
   const pvDraw=()=>{
     const mem=Object.keys((srvMeta[sid]||{}).members||{}),on=mem.filter(u=>stOf(pres[u])!=='offline').length;
@@ -2507,6 +2569,16 @@ function srvProfile(c,sid){
     e.className='te';e.maxLength=4;e.value=t.e;x.className='tt';x.maxLength=24;x.value=t.t;x.placeholder='Característica '+(i+1);
     e.oninput=()=>{t.e=e.value||'😊';pvDraw();dirty()};x.oninput=()=>{t.t=x.value;pvDraw();dirty()};r.append(e,x);trs.append(r);
   });
+  const tg=left.querySelector('.tgrow'),eb=el('button','tgbtn'),ti=document.createElement('input');
+  eb.type='button';eb.title='Escolher emoji';ti.maxLength=4;ti.value=d.tag.t;ti.placeholder='TAG';
+  const paintE=()=>{eb.textContent=d.tag.e;tw(eb)};
+  eb.onclick=()=>tagEmojiPicker(e=>{d.tag.e=e;paintE();dirty()});
+  ti.oninput=()=>{ti.value=d.tag.t=ti.value.replace(/[^\p{L}\p{N}]/gu,'').slice(0,4);dirty()};
+  paintE();tg.append(eb,ti);
+  tg.nextElementSibling.append(btn('Usar tag no meu nome',()=>{
+    if(!saved.tag.t||JSON.stringify(d.tag)!==JSON.stringify(saved.tag))return toast('Salve a tag primeiro.');
+    wearTag(sid).then(()=>toast('Tag aplicada.')).catch(()=>toast('Não foi possível aplicar a tag.'));
+  },'sec'));
   const sv=btn('Salvar alterações',async()=>{
     const name=d.name.trim();if(!name)return toast('Dê um nome ao servidor.');
     sv.disabled=true;
@@ -2517,7 +2589,7 @@ function srvProfile(c,sid){
         icon=push(ref(db,'images')).key;await set(ref(db,'images/'+icon),r.url);imgCache[icon]=r.url;
       }
       const traits=d.traits.filter(t=>t.t.trim()).map(t=>({e:(t.e||'😊').slice(0,4),t:t.t.trim().slice(0,24)}));
-      await update(ref(db,'servers/'+sid),{name:name.slice(0,32),icon:icon||null,banner:d.banner,traits:traits.length?traits:null});
+      await update(ref(db,'servers/'+sid),{name:name.slice(0,32),icon:icon||null,banner:d.banner,traits:traits.length?traits:null,tag:d.tag.t?{t:d.tag.t,e:d.tag.e}:null});
       toast('Alterações salvas.');openServerSettings(sid,'perfil');
     }catch(e){console.error('[srvProfile] erro ao salvar:',e);
       const perm=e&&(e.code==='PERMISSION_DENIED'||/permission[_ ]denied/i.test(e.message||''));
