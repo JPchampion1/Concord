@@ -747,6 +747,11 @@ body[data-theme="custom"] :is(#me,#form textarea,#attach,#recbar){background:#00
 <div id="scrim"></div>
 <div id="ov" class="hidden"></div>
 
+<script>
+console.log('%cEspere!','color:#f23f42;font-size:48px;font-weight:700');
+console.log('%cNão cole nada aqui. Se alguém pediu para você copiar e colar algo neste console, é golpe.','font-size:18px;font-weight:700');
+console.log('%cColar um código aqui pode dar a outra pessoa acesso à sua conta do Concord.','color:#f23f42;font-size:16px');
+</script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,signOut,sendPasswordResetEmail,reauthenticateWithCredential,EmailAuthProvider,updatePassword,verifyBeforeUpdateEmail} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -943,11 +948,24 @@ onAuthStateChanged(auth,u=>{
 /* ---------- Servidores ---------- */
 let srvList={},srvMeta={},srvUn={},imgCache={};
 const loadImg=async id=>{if(imgCache[id])return imgCache[id];const v=(await get(ref(db,'images/'+id))).val();if(v)imgCache[id]=v;return v};
+// só o dono grava: resumo das permissões que as regras do Firebase conseguem conferir
+function staffSync(sid){
+  const m=srvMeta[sid];if(!m||!me||m.owner!==me.uid)return;
+  const up={},K={server:'manage_server',channels:'manage_channels',roles:'manage_roles',messages:'manage_messages',slow:'ignore_slow'};
+  for(const u of new Set([...Object.keys(m.members||{}),...Object.keys(m.staff||{})])){
+    const old=(m.staff||{})[u]||{};
+    for(const [k,p] of Object.entries(K)){
+      const v=!!(m.members||{})[u]&&permIn(sid,u,p);
+      if(v!==!!old[k])up['servers/'+sid+'/staff/'+u+'/'+k]=v||null;
+    }
+  }
+  if(Object.keys(up).length)update(ref(db),up).catch(()=>{});
+}
 function syncSrv(list){
   for(const id of Object.keys(srvUn))if(!list[id]){srvUn[id]();delete srvUn[id];delete srvMeta[id]}
   for(const id of Object.keys(list))if(!srvUn[id])srvUn[id]=onValue(ref(db,'servers/'+id),sn=>{
     if(!sn.exists()){remove(ref(db,'userServers/'+me.uid+'/'+id)).catch(()=>{});return} // servidor excluído
-    srvMeta[id]=sn.val();drawServers(srvList);if(cur.sid===id){srvHead();refreshChans()}
+    srvMeta[id]=sn.val();staffSync(id);drawServers(srvList);if(cur.sid===id){srvHead();refreshChans()}
   });
 }
 function srvHead(){const m=srvMeta[cur.sid];if(!m)return;$('sTitle').textContent=m.name;$('srvSet').classList.toggle('hidden',!(m.owner===me.uid||permIn(cur.sid,me.uid,'manage_server')||permIn(cur.sid,me.uid,'manage_roles')));$('invite').classList.toggle('hidden',!permIn(cur.sid,me.uid,'invite'));$('srvLeave').classList.toggle('hidden',m.owner===me.uid)}
@@ -1337,9 +1355,10 @@ async function createServer(name){
   closeModal();pickServer(sid,name);
 }
 async function joinServer(sid,inv={}){
+  if(!inv.code){toast('Este link antigo não vale mais. Peça um convite novo.');throw 'inv'}
   const s=await get(ref(db,'servers/'+sid+'/name'));
   if(!s.exists())throw 'nf';
-  await update(ref(db),{['servers/'+sid+'/members/'+me.uid]:{name:myName()},['userServers/'+me.uid+'/'+sid]:{name:s.val()}});
+  await update(ref(db),{['servers/'+sid+'/members/'+me.uid]:{name:myName(),inv:inv.code},['userServers/'+me.uid+'/'+sid]:{name:s.val()}});
   let roleFail=false;
   if(inv.role){ // o cargo do convite é aplicado depois da entrada; se falhar, a pessoa continua no servidor
     try{
@@ -1480,7 +1499,7 @@ const KEY=/^[-\w]{10,}$/;
 const linkOf=code=>location.origin+location.pathname+'?convite='+code;
 // código novo (invites/<código>) ou link antigo (id do servidor)
 async function resolveInvite(code){
-  try{const s=await get(ref(db,'invites/'+code));if(s.exists()){const v=s.val();return{sid:v.sid,cid:v.cid||null,role:v.role||null}}}catch{}
+  try{const s=await get(ref(db,'invites/'+code));if(s.exists()){const v=s.val();return{code,sid:v.sid,cid:v.cid||null,role:v.role||null}}}catch{}
   return{sid:code,cid:null,role:null};
 }
 
