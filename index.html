@@ -889,6 +889,17 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 #side,#servers{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
 @media(max-width:900px){#me{width:256px}}
 @media(max-width:700px){#me{left:-56px;width:calc(100% + 48px)}}
+.bubble{position:relative;width:fit-content;max-width:100%;margin:8px 0;padding:8px 12px;background:var(--bg3);border:1px solid #3a3c43;border-radius:14px;font-size:14px;overflow-wrap:anywhere;animation:cPop .3s}
+.bubble::before{content:"";position:absolute;top:-7px;left:18px;width:11px;height:11px;border-radius:50%;background:var(--bg3);border:1px solid #3a3c43}
+.bubble[hidden]{display:none}
+.mcol{min-width:0;display:flex;flex-direction:column}
+.mcs{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.csrow{display:flex;gap:8px}
+#csE{width:58px;flex:none;text-align:center}
+.csq{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+.csq button{background:none;border:0;font-size:20px;cursor:pointer;border-radius:6px;padding:4px}
+.csq button:hover{background:var(--hov)}
+#csX{width:100%;height:38px;background:var(--inp);color:var(--txt);border:0;border-radius:4px;padding:0 8px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -1148,12 +1159,13 @@ const stop=k=>{if(un[k]){un[k]();un[k]=null}};
 const ST={online:['Online','Disponível'],idle:['Ausente','Você parece estar fora'],dnd:['Não perturbe','Sem notificações'],offline:['Offline','Você aparece offline para todos']};
 const stOf=v=>v===true?'online':(ST[v]?v:'offline'),stCls=st=>st==='offline'?'off':st;
 let myStatus='online';
-const paintMe=()=>{document.body.dataset.st=myStatus;$('meSt').textContent=ST[myStatus][0]};
+const paintMe=()=>{document.body.dataset.st=myStatus;paintMyCs();if(me)watchCs(me.uid)};
 async function setStatus(st){
   myStatus=st;paintMe();closeModal();
   try{await set(ref(db,'presence/'+me.uid),st);await update(ref(db,'users/'+me.uid),{status:st})}catch{}
 }
 function statusView(){
+  setTimeout(()=>{const box=ov.querySelector('.stl');if(!box)return;const b=el('button','opt',' Definir status personalizado');b.insertAdjacentHTML('afterbegin',ic('chat'));b.onclick=customView;box.append(b)});
   const d=view('<div class="pad"><h2>Definir status</h2><p>Escolha como você aparece para os outros.</p><div class="stl"></div></div>');
   for(const k of Object.keys(ST)){
     const b=el('button','opt'+(k===myStatus?' on':''));
@@ -1432,6 +1444,8 @@ async function profileView(uid){
   const d=view(`<div class="pbanner"></div><div class="pbody"><div class="pav"></div><div class="pname"></div><div class="puser"></div><div class="pst"></div><div class="pact"></div>
     <div class="pcard"><h4>Sobre mim</h4><div class="pbio"></div><h4>Membro desde</h4><div class="psince"></div></div><div class="phint"></div><div class="pfoot"></div></div>`);
   const av=avatar(name,uid);av.classList.add('big');d.querySelector('.pav').append(av);
+  const bal=el('div','bubble');if(isMe){bal.dataset.add='1';bal.onclick=customView;bal.classList.add('lk')}
+  d.querySelector('.pav').after(decoCs(bal,uid));
   const nm=deco(d.querySelector('.pname'),uid),bo=d.querySelector('.pbio'),act=d.querySelector('.pact'),hint=d.querySelector('.phint'),foot=d.querySelector('.pfoot');
   const dot=el('span','dot '+stCls(stOf(pres[uid])));av.append(dot); // bolinha de status no avatar
   d.querySelector('.psince').textContent=since?new Date(since).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—';
@@ -2293,7 +2307,7 @@ function peerPanel(box,uid,fallback){
   const since=el('div','psince',c.createdAt?new Date(c.createdAt).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—');
   card.append(el('h4','','Sobre mim'),bio,el('h4','','Membro desde'),since);
   const lk=linkList(c.links);if(lk)card.append(lk);
-  body.append(pav,nm,us,card);wrap.append(body);box.append(wrap);
+  body.append(pav,decoCs(el('div','bubble'),uid),nm,us,card);wrap.append(body);box.append(wrap);
   if(!peerCache[uid]||peerCache[uid].t<Date.now()-60000){
     get(ref(db,'users/'+uid)).then(sn=>{
       const u=sn.val()||{};peerCache[uid]={name:u.name,username:u.username,bio:u.bio,links:u.links,banner:u.banner,bannerColor:u.bannerColor,createdAt:u.createdAt,t:Date.now()};
@@ -2316,6 +2330,34 @@ function deco(e,uid){
   }
   paintName(e);return e;
 }
+const customs={};
+const csText=uid=>{const c=customs[uid];return c&&(!c.exp||c.exp>Date.now())?[c.e,c.t].filter(Boolean).join(' '):''};
+function paintCs(e){
+  const t=csText(e.dataset.cs),add=e.dataset.add;
+  e.textContent=t||(add?'+ Adicionar status':'');e.hidden=!t&&!add;e.title=t;
+}
+const paintAllCs=()=>{document.querySelectorAll('[data-cs]').forEach(paintCs);if(me)paintMyCs()};
+function paintMyCs(){$('meSt').textContent=csText(me?.uid)||ST[myStatus][0]}
+function watchCs(uid){
+  if(uid in customs)return;customs[uid]=null;
+  onValue(ref(db,'users/'+uid+'/custom'),s=>{customs[uid]=s.val();paintAllCs()},()=>{delete customs[uid]});
+}
+function decoCs(e,uid){e.dataset.cs=uid;watchCs(uid);paintCs(e);return e}
+setInterval(paintAllCs,30000); // some sozinho quando expira
+function customView(){
+  const c=csText(me.uid)?customs[me.uid]:{};
+  const d=view('<div class="pad"><h2>Status personalizado</h2><label class="lb" for="mIn">Status</label><div class="csrow"><input id="csE" maxlength="8" placeholder="🙂" aria-label="Emoji"><input id="mIn" maxlength="80" placeholder="O que você está fazendo?" autocomplete="off"></div><div class="csq"></div><label class="lb" for="csX">Limpar depois de</label><select id="csX"><option value="0">Não limpar</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="240">4 horas</option><option value="1440">24 horas</option></select><div class="err"></div></div><div class="foot2"><button class="b2 lnk" id="mClr">Limpar status</button><button class="b2 pri" id="mOk">Salvar</button></div>');
+  const e=d.querySelector('#csE'),t=d.querySelector('#mIn');e.value=c?.e||'';t.value=c?.t||'';
+  for(const x of ['😀','😂','😎','😴','🎮','🎧','📚','🍕','🔥','❤️','🎄','💤']){const b=el('button','',x);b.type='button';b.onclick=()=>e.value=x;d.querySelector('.csq').append(b)}
+  const save=async v=>{try{await set(ref(db,'users/'+me.uid+'/custom'),v);closeModal()}catch{say(d,'Não foi possível salvar.')}};
+  d.querySelector('#mClr').onclick=()=>save(null);
+  const go=()=>{
+    const v={t:t.value.trim(),e:e.value.trim()},min=+d.querySelector('#csX').value;
+    if(!v.t&&!v.e)return say(d,'Escreva algo ou escolha um emoji.');
+    if(min)v.exp=Date.now()+min*60000;save(v);
+  };
+  d.querySelector('#mOk').onclick=go;enter(t,go);showModal(d);
+}
 function drawMembers(){
   const box=$('members');if(!me)return;fillUnames();box.innerHTML='';box.classList.remove('peer');delete box.dataset.peer;
   const dd=cur.dm&&dmList[cur.dm];
@@ -2327,7 +2369,7 @@ function drawMembers(){
     box.append(el('h3','',label+' — '+g.length));
     for(const x of g){
       const r=el('div','mb'+(on?'':' off')),a=avatar(x.name,x.uid);a.append(el('span','dot '+stCls(x.st)));
-      r.append(a,deco(el('span','',x.name),x.uid));r.append(x.bot?botTag():tagEl(x.uid));r.onclick=()=>profileView(x.uid);box.append(r);
+      const col=el('div','mcol');col.append(deco(el('span','',x.name),x.uid),decoCs(el('small','mcs'),x.uid));r.append(a,col);r.append(x.bot?botTag():tagEl(x.uid));r.onclick=()=>profileView(x.uid);box.append(r);
     }
   }
 }
