@@ -3647,6 +3647,12 @@ function sfx(...notes){
     o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.22);
     o.connect(g).connect(sfxAc.destination);o.start(t);o.stop(t+.24)});
 }
+// o navegador só libera áudio depois de um toque: destrava tudo em cada clique
+function unlockAudio(){
+  sfxAc=sfxAc||new AudioContext();sfxAc.resume();ringAc?.resume();
+  if(call){call.ac?.resume();Object.values(call.peers).forEach(p=>{if(p.audio.srcObject)p.audio.play().catch(()=>{})})}
+}
+document.addEventListener('pointerdown',unlockAudio,true);
 function meter(k,id,stream){
   const a=k.ac.createAnalyser();a.fftSize=512;k.ac.createMediaStreamSource(stream).connect(a);k.meters[id]=a;
 }
@@ -3796,15 +3802,15 @@ async function joinCall(){
 const sendSig=(k,to,data)=>{const p=k.peers[to];if(p&&call===k)push(ref(db,k.sig+'/'+to+'/'+k.uid),{s:k.s,t:p.s,d:JSON.stringify(data)}).catch(console.error)};
 function makePeer(k,id,s){
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),audio=new Audio();
-  audio.autoplay=true;
+  audio.autoplay=true;audio.playsInline=true;document.body.append(audio);
   const p=k.peers[id]={pc,audio,s,ice:[]};
   k.stream.getTracks().forEach(t=>pc.addTrack(t,k.stream));
-  pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>{});meter(k,id,e.streams[0])};
+  pc.ontrack=e=>{audio.srcObject=e.streams[0];audio.play().catch(()=>toast('Toque na tela pra liberar o som.'));meter(k,id,e.streams[0])};
   pc.onicecandidate=e=>{if(e.candidate&&k.peers[id]===p)sendSig(k,id,{ice:e.candidate.toJSON()})};
   pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')toast('Não deu pra conectar com alguém da call.')};
   return p;
 }
-function dropPeer(k,id){const p=k.peers[id];p.pc.close();p.audio.srcObject=null;delete k.peers[id];delete k.meters?.[id]}
+function dropPeer(k,id){const p=k.peers[id];p.pc.close();p.audio.srcObject=null;p.audio.remove();delete k.peers[id];delete k.meters?.[id]}
 async function onSig(k,from,m){
   if(call!==k)return;
   let p=k.peers[from];
