@@ -2282,9 +2282,11 @@ const PAGES={
       btn('Editar',()=>formModal('Nome de exibição','Pode ser diferente do seu @ e pode se repetir.',[{id:'n',label:'Nome',value:myName(),max:24}],'Salvar',async v=>{
         const n=v.n.trim();if(!n)throw 'Digite um nome.';await saveProfile(n,u.bio||'')}))));
     c.append(sRow('Nome de usuário','Seu @ único. Amigos usam ele para te encontrar.',el('span','val','@'+(myUser||'—')),
-      btn('Editar',()=>formModal('Nome de usuário','Letras minúsculas, números, _ ou . (2 a 20 caracteres).',[{id:'h',label:'Novo @',value:myUser,max:20}],'Salvar',async v=>{
+      btn('Editar',()=>formModal('Nome de usuário','Letras minúsculas, números, _ ou . (2 a 20 caracteres).',[{id:'h',label:'Novo @',value:myUser,max:20},{id:'p',label:'Senha atual',type:'password',max:100}],'Salvar',async v=>{
         const h=cleanUser(v.h);if(!UN_RE.test(h))throw 'Use de 2 a 20 caracteres: letras minúsculas, números, _ ou .';
         if(h===myUser)return;
+        if(!v.p)throw 'Digite sua senha atual.';
+        await reauth(v.p); // senha errada cai no aviso "Senha atual incorreta."
         const up={['usernames/'+h]:me.uid,['users/'+me.uid+'/username']:h};if(myUser)up['usernames/'+myUser]=null;
         try{await update(ref(db),up)}catch{throw 'Esse @ já está em uso.'}
         myUser=h;Object.keys(friendList).forEach(f=>update(ref(db,'friends/'+f+'/'+me.uid),{username:h}).catch(()=>{}));}))));
