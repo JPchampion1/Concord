@@ -973,6 +973,10 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
   .pedit{display:flex;flex-direction:column}
   .pedit>.pside{order:3;border-right:0;border-top:1px solid var(--hov);overflow:visible}
 }
+@media(max-width:700px){
+  #me{left:8px;width:calc(min(88vw,330px) - 16px);z-index:8;transform:translateX(calc(-100% - 16px));transition:transform .22s ease}
+  #app.nav-open #me{transform:none}
+}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Creepster&family=Fredoka:wght@600&family=UnifrakturMaguntia&family=Permanent+Marker&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -1007,13 +1011,13 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
   <aside id="side">
     <div id="sname"><span id="sTitle">Concord</span><button id="invite" class="hidden" title="Convidar pessoas">Convidar</button><button id="srvSet" class="hidden" title="Configurações do servidor" aria-label="Configurações do servidor" data-ic="settings"></button><button id="srvLeave" class="hidden" title="Sair do servidor" aria-label="Sair do servidor" data-ic="logout"></button></div>
     <div id="chans"></div>
+  </aside>
     <div id="me">
       <div class="av" id="meAv"><span class="dot"></span></div>
       <div class="nm"><span id="meName"></span><small id="meSt" title="Mudar status">Online</small></div>
       <button id="setBtn" title="Configurações" aria-label="Configurações" data-ic="settings"></button>
       <button id="logout" title="Sair">Sair</button>
     </div>
-  </aside>
   <main id="main">
     <div id="top"><button id="navBtn" aria-label="Abrir menu" data-ic="menu"></button><div id="chtitle"></div><button id="memBtn" aria-label="Membros" data-ic="users"></button></div>
     <div id="msgs"></div>
