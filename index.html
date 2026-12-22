@@ -3618,7 +3618,9 @@ function incoming(id,d,from,p){
   ringBox=el('div','');ringBox.id='ring';ringBox.dataset.id=id;
   const card=el('div','');card.append(avatar(p.name,from),el('h3','',p.name),el('p','','está ligando para você'));
   const bt=(t,cls,f)=>{const b=el('button',cls,t);b.onclick=f;card.append(b)};
-  bt('Atender','yes',async()=>{ringSeen.add(p.s);stopRing();await leaveCall();openDmView(id,d);joinCall()});
+  bt('Atender','yes',async()=>{ringSeen.add(p.s);stopRing();
+    if(!(await confirmLeave()))return push(ref(db,'dmSignals/'+id+'/'+from+'/'+me.uid),{s:'x',t:p.s,d:'{"no":1}'}).catch(console.error);
+    openDmView(id,d);joinCall()});
   bt('Recusar','no',()=>{ringSeen.add(p.s);stopRing();push(ref(db,'dmSignals/'+id+'/'+from+'/'+me.uid),{s:'x',t:p.s,d:'{"no":1}'}).catch(console.error)});
   ringBox.append(card);document.body.append(ringBox);
   ringAc=new AudioContext();beep();ringTone=setInterval(beep,1500);
@@ -3702,7 +3704,7 @@ function paintLobby(){
   }
   const n=Object.keys((here?call.people:callSeen)||{}).length;
   lobby.append(el('h2','',c.name),el('p','',n===1?'1 pessoa na sala':n+' pessoas na sala'));
-  {const b=el('button','','Entrar na sala de voz');b.onclick=async()=>{await leaveCall();joinCall()};lobby.append(b)}
+  {const b=el('button','','Entrar na sala de voz');b.onclick=joinCall;lobby.append(b)}
   return true;
 }
 function paintCall(){
@@ -3727,7 +3729,7 @@ function paintCall(){
 function watchCall(){
   const c=callCtx(),key=c?c.room:null;
   const t=$('chtitle');
-  if(cur.dm&&t.firstChild&&!t.querySelector('.callbtn')){const b=ib('callbtn','phone');b.title='Ligar';b.setAttribute('aria-label','Ligar');b.onclick=()=>{if(!call)joinCall()};t.append(b)}
+  if(cur.dm&&t.firstChild&&!t.querySelector('.callbtn')){const b=ib('callbtn','phone');b.title='Ligar';b.setAttribute('aria-label','Ligar');b.onclick=joinCall;t.append(b)}
   if(key===callView)return;
   if(callUn)callUn();callUn=null;callView=key;callSeen={};
   if(c)callUn=onValue(ref(db,c.room),s=>{callSeen=s.val()||{};paintCall()},()=>{});
@@ -3735,8 +3737,14 @@ function watchCall(){
 }
 new MutationObserver(watchCall).observe($('chtitle'),{childList:true});
 let joining=false;
+async function confirmLeave(){
+  if(!call)return true;
+  if(!(await ask(call.dm?'Você quer sair da ligação?':'Você quer sair do canal de voz?','Sair')))return false;
+  await leaveCall();return true;
+}
 async function joinCall(){
-  const c=callCtx();if(!c||call||joining)return;
+  const c=callCtx();if(!c||joining||call?.room===c.room)return;
+  if(!(await confirmLeave()))return;
   joining=true;let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
   catch(e){joining=false;return toast('Não consegui acessar o microfone.')}
