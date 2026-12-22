@@ -633,6 +633,21 @@ body.dnd{cursor:grabbing}
 .tgrow input::placeholder{color:#6d6f78}
 .tgpv{display:flex;align-items:center;gap:8px;height:44px;font-weight:600;overflow:hidden}
 .tgpv .stag{margin:0}
+body[data-theme="darker"]{--bg1:#111214;--bg2:#1a1b1e;--bg3:#232428;--hov:#2b2d31;--inp:#111214}
+body[data-theme="darker"] #me{background:#16171a}
+body[data-theme="darker"] :is(#form textarea,#attach,#recbar){background:#2b2d31}
+body[data-theme="custom"]{--mut:#c4c9ce}
+body[data-theme="custom"] :is(#main,#settings section){background:var(--grad) fixed}
+body[data-theme="custom"] :is(#side,#members,#settings nav){background:linear-gradient(#0003,#0003) fixed,var(--grad) fixed}
+body[data-theme="custom"] #servers{background:linear-gradient(#0006,#0006) fixed,var(--grad) fixed}
+body[data-theme="custom"] :is(#me,#form textarea,#attach,#recbar){background:#0000004d}
+.themes{flex-wrap:wrap}
+.cbox{display:flex;flex-direction:column;gap:12px;margin:0 0 16px;padding:16px;border-radius:8px;background:#0000002e}
+.cbox label{display:flex;align-items:center;gap:8px;font-size:14px}
+.cbox .cbtn{display:flex;gap:12px;flex-wrap:wrap}
+.cbox .cbtn button{display:flex;align-items:center;gap:8px}
+.cbox .cbtn i{width:22px;height:22px;border-radius:50%;border:2px solid #fff}
+.cbox .cpop{margin:0}
 </style>
 </head>
 <body>
@@ -1872,10 +1887,37 @@ let P={};try{P=JSON.parse(localStorage.getItem('cc_prefs')||'{}')}catch{}
 const saveP=()=>{try{localStorage.setItem('cc_prefs',JSON.stringify(P))}catch{}};
 const ACC=[['Verde','#74cc20'],['Azul','#3bc9db'],['Laranja','#ffa94d'],['Rosa','#f783ac'],['Lilás','#b197fc']];
 const shade=(h,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.substr(i,2),16)*f).toString(16).padStart(2,'0')).join('');
+const customOf=()=>({a:'#5b2a86',b:'#1d6fa5',grad:false,ang:135,...P.custom});
+const mixHex=(x,y,f)=>'#'+[1,3,5].map(i=>Math.round(parseInt(x.substr(i,2),16)*(1-f)+parseInt(y.substr(i,2),16)*f).toString(16).padStart(2,'0')).join('');
+// a cor escolhida é escurecida para o texto branco continuar legível
+function paintTheme(){
+  const st=document.body.style,keys=['--grad','--bg1','--bg2','--bg3','--hov','--inp'];
+  if(P.theme!=='custom')return keys.forEach(k=>st.removeProperty(k));
+  const c=customOf(),a=mixHex(c.a,'#000000',.55),b=c.grad?mixHex(c.b,'#000000',.55):a,m=mixHex(a,b,.5);
+  const v=['linear-gradient('+c.ang+'deg,'+a+','+b+')',shade(m,.6),shade(m,.8),m,mixHex(m,'#ffffff',.08),shade(m,.6)];
+  keys.forEach((k,i)=>st.setProperty(k,v[i]));
+}
+function customBox(){
+  const box=el('div','cbox'),c=customOf(),slot=el('div'),row=el('div','cbtn');
+  const put=o=>{P.custom={...customOf(),...o};saveP();applyLook()};
+  const l=el('label'),ck=document.createElement('input');ck.type='checkbox';ck.checked=c.grad;
+  ck.onchange=()=>{put({grad:ck.checked});openSettings()};l.append(ck,'Degradê (duas cores)');
+  for(const [k,n] of c.grad?[['a','Cor 1'],['b','Cor 2']]:[['a','Escolher cor']]){
+    const bt=btn('',()=>slot.replaceChildren(mkPicker(c[k],h=>{put({[k]:h});openSettings()}))),dot=el('i');
+    dot.style.background=c[k];bt.append(dot,n);row.append(bt);
+  }
+  box.append(l,row,slot);
+  if(c.grad){
+    const an=el('label'),r=document.createElement('input');r.type='range';r.min=0;r.max=360;r.value=c.ang;
+    r.oninput=()=>{P.custom={...customOf(),ang:+r.value};applyLook()};r.onchange=saveP;an.append('Direção',r);box.append(an);
+  }
+  return box;
+}
 function applyLook(){
   const r=document.documentElement.style,c=P.accent||'#74cc20';
   r.setProperty('--brand',c);r.setProperty('--brand-h',shade(c,.85));
   document.body.dataset.theme=P.theme||'dark';document.body.style.fontSize=(P.font||16)+'px';
+  paintTheme();
 }
 applyLook();
 const authMsg=e=>({'auth/invalid-credential':'Senha atual incorreta.','auth/wrong-password':'Senha atual incorreta.','auth/weak-password':'A nova senha precisa ter pelo menos 6 caracteres.','auth/email-already-in-use':'Esse e-mail já está em uso.','auth/invalid-email':'E-mail inválido.','auth/too-many-requests':'Muitas tentativas. Tente de novo mais tarde.'}[e&&e.code]||'Não foi possível concluir.');
@@ -1948,8 +1990,9 @@ const PAGES={
   async look(c){
     c.append(el('h1','','Aparência'));
     const th=el('div','themes');
-    for(const [k,n] of [['dark','Escuro'],['black','Preto (AMOLED)']])th.append(btn(n,()=>{P.theme=k;saveP();applyLook();openSettings()},'th'+((P.theme||'dark')===k?' on':'')));
+    for(const [k,n] of [['dark','Cinza'],['darker','Cinza escuro'],['black','Preto'],['custom','Personalizado']])th.append(btn(n,()=>{P.theme=k;saveP();applyLook();openSettings()},'th'+((P.theme||'dark')===k?' on':'')));
     c.append(sRow('Tema'),th);
+    if(P.theme==='custom')c.append(customBox());
     const sa=el('div','swatches');
     for(const [n,h] of ACC){const b=el('button','swt'+((P.accent||'#74cc20')===h?' on':''));b.style.background=h;b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>{P.accent=h;saveP();applyLook();openSettings()};sa.append(b)}
     c.append(sRow('Cor de destaque'),sa);
