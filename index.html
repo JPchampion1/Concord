@@ -900,8 +900,28 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 .csq button{background:none;border:0;font-size:20px;cursor:pointer;border-radius:6px;padding:4px}
 .csq button:hover{background:var(--hov)}
 #csX{width:100%;height:38px;background:var(--inp);color:var(--txt);border:0;border-radius:4px;padding:0 8px}
+.fx-neon{text-shadow:0 0 4px currentColor,0 0 10px currentColor}
+.fx-desenho{text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 3px currentColor}
+.fx-pop{text-shadow:2px 2px 0 color-mix(in srgb,currentColor 35%,#000)}
+.fx-gummy{text-shadow:0 -1px 0 rgba(255,255,255,.7),0 2px 0 color-mix(in srgb,currentColor 55%,#000),0 3px 4px rgba(0,0,0,.4)}
+.nsbtn{display:block;width:100%;text-align:left;margin-top:16px;padding:10px;background:var(--bg2);color:var(--txt);border:1px solid #3a3c43;border-radius:8px;cursor:pointer}
+.nsbtn b,.nsbtn small{display:block}
+.nsbtn small{color:var(--mut)}
+.nsbtn .nprev{display:block;background:var(--bg3);border-radius:8px;padding:8px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nsm{position:fixed;inset:0;z-index:46;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.7)}
+#nsm>div{width:min(420px,100%);max-height:90vh;overflow:auto;box-sizing:border-box;padding:20px;background:var(--bg2);color:var(--txt);border-radius:12px;animation:cUp .25s}
+#nsm h4{margin:16px 0 8px}
+.nsprev{margin-top:10px;padding:14px;text-align:center;font-size:22px;background:var(--bg1);border-radius:8px;overflow-wrap:anywhere}
+.nsgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.nsgrid button{height:62px;min-width:0;background:var(--bg3);color:var(--txt);border:1px solid #3a3c43;border-radius:8px;font-size:18px;cursor:pointer}
+.nsgrid button.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.nsgrid span{font-size:14px}
+.nscolors{display:flex;flex-wrap:wrap;gap:8px}
+.nscolors button,.nscolors input{width:34px;height:34px;padding:0;border-radius:8px;border:2px solid #3a3c43;color:var(--mut);cursor:pointer}
+.nscolors button.on{border-color:#fff}
+.nsacts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Creepster&family=Fredoka:wght@600&family=UnifrakturMaguntia&family=Permanent+Marker&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
 <body>
 
@@ -1492,15 +1512,11 @@ async function profileView(uid){
     side.append(el('h4','','Cor da faixa'),cor,el('h4','','Banner'),up,del,bf);
     let ns=null; // só é gravado ao clicar em Salvar
     if(isMe){
-      const atual=nameStyles[uid]||{};
-      const cn=document.createElement('input'),fs=document.createElement('select'),pv=el('div','nprev',name),sem=el('button','b2 lnk','Sem cor no nome');
-      let temCor=HEX.test(atual.c);
-      cn.type='color';cn.value=temCor?atual.c:'#f2f3f5';fs.className='nfont';sem.type='button';
-      for(const [k,[n,css]] of Object.entries(FONTS)){const o=new Option(n,k);o.style.fontFamily=css;fs.add(o)}
-      fs.value=FONTS[atual.f]?atual.f:'';
-      const prev=()=>{pv.style.color=temCor?cn.value:'';pv.style.fontFamily=FONTS[fs.value][1]},mud=()=>{ns={c:temCor?cn.value:'',f:fs.value};prev()};
-      cn.oninput=()=>{temCor=true;mud()};fs.onchange=mud;sem.onclick=()=>{temCor=false;mud()};prev();
-      side.append(el('h4','','Cor do nome'),cn,sem,el('h4','','Fonte do nome'),fs,pv,el('small','','Em servidores, a cor do cargo tem prioridade.'));
+      const bt=el('button','nsbtn'),pv=el('span','nprev',name);bt.type='button';
+      bt.append(el('b','','Estilo do nome exibido'),el('small','','Fonte, efeito e cor'),pv);
+      styleEl(pv,nameStyles[uid]||{});
+      bt.onclick=()=>styleMenu(name,ns||nameStyles[uid]||{},v=>{ns=v;styleEl(pv,v)});
+      side.append(bt);
     }
     d.querySelector('.pside')?.remove();d.prepend(side);d.classList.add('pedit');d.parentElement?.classList.add('wide');
     // escolha da tag (só é gravada ao clicar em Salvar)
@@ -2315,12 +2331,40 @@ function peerPanel(box,uid,fallback){
     }).catch(()=>{});
   }
 }
-const FONTS={'':['Padrão',''],serif:['Clássica','Georgia,serif'],mono:['Máquina','"Courier New",monospace'],cursiva:['Cursiva','Pacifico,cursive'],hq:['Quadrinhos','Bangers,cursive'],pixel:['Pixel','"Press Start 2P",monospace'],futuro:['Futurista','Orbitron,sans-serif'],retro:['Retrô','Lobster,cursive']};
+const FONTS={'':['Padrão',''],serif:['Clássica','Georgia,serif'],mono:['Máquina','"Courier New",monospace'],cursiva:['Cursiva','Pacifico,cursive'],hq:['Quadrinhos','Bangers,cursive'],pixel:['Pixel','"Press Start 2P",monospace'],futuro:['Futurista','Orbitron,sans-serif'],retro:['Retrô','Lobster,cursive'],bolha:['Bolha','Fredoka,sans-serif'],terror:['Terror','Creepster,cursive'],gotica:['Gótica','UnifrakturMaguntia,serif'],marcador:['Marcador','"Permanent Marker",cursive']};
+const EFFECTS={'':'Sólido',neon:'Neon',desenho:'Desenho',pop:'Pop',gummy:'Gummy'};
+const SWATCH=['','#f23f42','#ff6b1a','#ffa31a','#ffd43b','#74cc20','#20c997','#3bc9db','#4c6ef5','#9775fa','#f783ac','#ffffff'];
+function styleEl(e,st){
+  e.style.color=HEX.test(st.c)?st.c:'';e.style.fontFamily=(FONTS[st.f]||FONTS[''])[1];
+  Object.keys(EFFECTS).forEach(k=>k&&e.classList.toggle('fx-'+k,st.x===k));
+}
+function styleMenu(name,atual,done){
+  const v={c:atual.c||'',f:atual.f||'',x:atual.x||''};
+  const wrap=el('div',''),card=el('div',''),pv=el('div','nsprev'),txt=el('span','',name);wrap.id='nsm';pv.append(txt);
+  card.append(el('h2','','Alterar estilo do nome exibido'),pv);
+  const marks=[];
+  const paint=()=>{styleEl(txt,v);marks.forEach(f=>f())};
+  const group=(title,cls,keys,prop,make)=>{
+    const g=el('div',cls);card.append(el('h4','',title),g);
+    keys.forEach(k=>{const b=el('button','');b.type='button';make(b,k);b.onclick=()=>{v[prop]=k;paint()};marks.push(()=>b.classList.toggle('on',v[prop]===k));g.append(b)});
+    return g;
+  };
+  group('Escolha fonte','nsgrid',Object.keys(FONTS),'f',(b,k)=>{b.textContent='Gg';b.style.fontFamily=FONTS[k][1];b.title=FONTS[k][0]});
+  group('Escolha efeito','nsgrid',Object.keys(EFFECTS),'x',(b,k)=>{const t=el('span',k?'fx-'+k:'',EFFECTS[k]);b.append(t);marks.push(()=>t.style.color=v.c)});
+  const cg=group('Escolha cor','nscolors',SWATCH,'c',(b,k)=>{b.style.background=k||'transparent';b.title=k||'Sem cor';if(!k)b.textContent='✕'});
+  const own=document.createElement('input');own.type='color';own.value=HEX.test(v.c)?v.c:'#f2f3f5';own.title='Outra cor';own.oninput=()=>{v.c=own.value;paint()};cg.append(own);
+  card.append(el('small','','Em servidores, a cor do cargo tem prioridade.'));
+  const acts=el('div','nsacts'),no=el('button','b2 lnk','Cancelar'),ok=el('button','b2 pri','Aplicar');
+  no.onclick=()=>wrap.remove();ok.onclick=()=>{wrap.remove();done(v)};acts.append(no,ok);card.append(acts);
+  wrap.onclick=e=>{if(e.target===wrap)wrap.remove()};
+  wrap.append(card);document.body.append(wrap);paint();
+}
 const nameStyles={},HEX=/^#[0-9a-f]{6}$/i;
 function paintName(e){
   const st=nameStyles[e.dataset.nu]||{};
   e.style.color=e.dataset.rc||(HEX.test(st.c)?st.c:''); // cargo com cor ganha da cor decorativa
   e.style.fontFamily=(FONTS[st.f]||FONTS[''])[1];
+  Object.keys(EFFECTS).forEach(k=>k&&e.classList.toggle('fx-'+k,st.x===k));
 }
 function deco(e,uid){
   e.dataset.nu=uid;e.dataset.rc=cur.sid?roleColor(cur.sid,uid):'';
