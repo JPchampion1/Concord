@@ -668,6 +668,13 @@ body[data-theme="custom"] :is(#me,#form textarea,#attach,#recbar){background:#00
 .aud{width:320px;max-width:100%;box-sizing:border-box}
 @media(max-width:400px){.aud .wv{gap:1px}}
 .aud .wv i.on{background:var(--brand)}
+.ptags{margin:0 0 16px}
+.ptags h4{margin:0 0 8px;font-size:12px;font-weight:700;color:#b5bac1}
+.ptags small{display:block;margin-top:8px;color:var(--mut)}
+.ptl{display:flex;flex-wrap:wrap;gap:8px}
+.ptl button{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:6px;border:2px solid #3f4147;background:var(--bg1);font-size:14px;font-weight:600}
+.ptl button.on{border-color:var(--brand)}
+.ptl img{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -1071,6 +1078,7 @@ async function profileView(uid){
   d.querySelector('.psince').textContent=since?new Date(since).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—';
 
   const show=()=>{ // modo visualização
+    d.querySelector('.ptags')?.remove();
     nm.textContent=name;nm.append(u.bot?botTag():tagEl(uid));
     bo.textContent=bio||(isMe?'Você ainda não escreveu nada. Clique em Editar perfil.':'Nenhuma descrição.');
     bo.classList.toggle('nil',!bio);
@@ -1100,6 +1108,18 @@ async function profileView(uid){
       fi.click();
     };
     act.append(pick);
+    // escolha da tag (só é gravada ao clicar em Salvar)
+    let tagSid; // undefined = sem mudança
+    d.querySelector('.ptags')?.remove();
+    const tb=el('div','ptags'),tl=el('div','ptl');tb.append(el('h4','','Tag de servidor'),tl);act.after(tb);
+    get(ref(db,'users/'+uid+'/tagSid')).then(v=>v.val()).catch(()=>null).then(atual=>{
+      const chip=(sid,g,title)=>{const b=el('button',(sid||null)===(atual||null)?'on':'');b.type='button';b.title=title;
+        if(g){b.append(el('span','',g.e),el('span','',g.t));tw(b)}else b.textContent='Nenhuma';
+        b.onclick=()=>{tagSid=sid;[...tl.children].forEach(x=>x.classList.toggle('on',x===b))};tl.append(b)};
+      chip(null,null,'Sem tag');
+      for(const sid of Object.keys(srvList)){const m=srvMeta[sid];if(m&&m.tag&&m.tag.t)chip(sid,m.tag,m.name)}
+      if(tl.children.length===1)tb.append(el('small','','Nenhum dos seus servidores tem tag. Crie uma nas configurações do servidor.'));
+    });
     if(photos[uid]){const rm=el('button','b2 lnk','Remover foto');rm.onclick=()=>{photo=null;preview(null)};act.append(rm)}
     const cancel=el('button','b2 lnk','Cancelar'),save=el('button','b2 pri','Salvar');
     cancel.onclick=show;
@@ -1109,6 +1129,7 @@ async function profileView(uid){
       save.disabled=true;
       try{
         await saveProfile(n,b);
+        if(tagSid!==undefined)await wearTag(tagSid);
         if(photo)await set(ref(db,'avatars/'+uid),photo);
         else if(photo===null)await remove(ref(db,'avatars/'+uid));
         if(photo)photos[uid]=photo;else if(photo===null)delete photos[uid];
