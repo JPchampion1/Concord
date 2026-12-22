@@ -653,6 +653,9 @@ body[data-theme="custom"] :is(#me,#form textarea,#attach,#recbar){background:#00
 .tema i{display:grid;place-items:center;width:80px;height:80px;border-radius:50%;border:2px solid #6d6f78}
 .tema.on i{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand)}
 .tema svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.swt.lapis{display:grid;place-items:center;border:2px dashed #949ba4}
+.swt.lapis.on{border-style:solid;border-color:#fff}
+.swt.lapis svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px #000)}
 </style>
 </head>
 <body>
@@ -2005,7 +2008,12 @@ const PAGES={
     if(P.theme==='custom')c.append(customBox());
     const sa=el('div','swatches');
     for(const [n,h] of ACC){const b=el('button','swt'+((P.accent||'#74cc20')===h?' on':''));b.style.background=h;b.title=n;b.setAttribute('aria-label',n);b.onclick=()=>{P.accent=h;saveP();applyLook();openSettings()};sa.append(b)}
-    c.append(sRow('Cor de destaque'),sa);
+    const atual=P.accent||'#74cc20',propria=!ACC.some(x=>x[1]===atual),lp=el('button','swt lapis'+(propria?' on':'')),ps=el('div');
+    lp.type='button';lp.title='Cor personalizada';lp.setAttribute('aria-label','Cor personalizada');lp.innerHTML=ic('pencil');
+    if(propria){lp.style.background=atual;lp.style.color='#fff'}
+    lp.onclick=()=>ps.firstChild?ps.replaceChildren():ps.replaceChildren(mkPicker(atual,h=>{P.accent=h;saveP();applyLook();openSettings()}));
+    sa.append(lp);
+    c.append(sRow('Cor de destaque'),sa,ps);
     const rg=document.createElement('input');rg.type='range';rg.min=13;rg.max=20;rg.value=P.font||16;
     const lab=el('span','val',(P.font||16)+'px');
     rg.oninput=()=>{P.font=+rg.value;lab.textContent=rg.value+'px';applyLook()};rg.onchange=saveP;
