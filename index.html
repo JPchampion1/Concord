@@ -2035,48 +2035,6 @@ async function botCmdModal(id){
   d.querySelector('#cAdd').onclick=add;d.querySelector('#cX').onclick=closeModal;enter(cr,add);
   draw();showModal(d);
 }
-PAGES.bots=async c=>{
-  c.append(el('h1','','Meus bots'));
-  let reg={};try{reg=(await get(ref(db,'userBots/'+me.uid))).val()||{}}catch{}
-  const ids=Object.keys(reg);
-  c.append(sRow('Novo bot','Bots respondem a comandos que você cria aqui. Eles funcionam enquanto o seu Concord estiver aberto. Até 5 bots.',btn('Criar bot',()=>{
-    if(ids.length>=5)return toast('Limite de 5 bots por conta.');
-    formModal('Criar bot','Escolha o nome do bot. Você pode mudar depois.',[{id:'n',label:'Nome',max:24},{id:'b',label:'Sobre o bot (opcional)',max:190}],'Criar',async v=>{
-      const n=v.n.trim();if(!n)throw 'Digite um nome.';await createBot(n,v.b.trim());
-    });
-  })));
-  if(!ids.length){c.append(el('div','sub','Você ainda não tem bots.'));return}
-  for(const id of ids){
-    let b={},sv={};
-    try{[b,sv]=await Promise.all([get(ref(db,'bots/'+id)).then(x=>x.val()||{}),get(ref(db,'botServers/'+id)).then(x=>x.val()||{})])}catch{}
-    const code=(reg[id]||{}).code||'',name=b.name||'Bot';
-    const card=el('div','bcard'),top=el('div','btop'),info=el('div'),nl=el('div','bn',name);nl.append(botTag());
-    info.append(nl,el('div','bb',b.bio||'Sem descrição.'));top.append(avatar(name,id),info);card.append(top);
-    const act=el('div','bact');
-    act.append(
-      btn('Editar',()=>formModal('Editar bot','Mudar o nome também muda o cargo do bot nos servidores.',[{id:'n',label:'Nome',value:name,max:24},{id:'b',label:'Sobre o bot',value:b.bio||'',max:190}],'Salvar',async v=>{
-        const n=v.n.trim();if(!n)throw 'Digite um nome.';await saveBot(id,n,v.b.trim());
-      })),
-      btn('Trocar foto',()=>botPhoto(id)));
-    if(photos[id])act.append(btn('Remover foto',async()=>{try{await set(ref(db,'avatars/'+id),null);openSettings()}catch{toast('Não foi possível remover.')}}));
-    act.append(btn('Comandos',()=>botCmdModal(id)),btn('Código',()=>botCodeModal(id,code)));
-    const del=btn('Excluir bot',async()=>{
-      if(!await ask('Excluir o bot "'+name+'"? Ele sai de todos os servidores.','Excluir'))return;
-      try{await deleteBot(id,code);openSettings()}catch{toast('Não foi possível excluir o bot.')}
-    },'sec');del.style.color='var(--err)';act.append(del);card.append(act);
-    const sids=Object.keys(sv);
-    if(sids.length){
-      const sh=el('div','bsv','Nos servidores:');
-      for(const sid of sids){
-        const sn=(srvMeta[sid]||{}).name||'Servidor',ch=el('span','chip',sn),x=el('button','','×');x.title='Remover do servidor';
-        x.onclick=async()=>{if(!await ask('Tirar "'+name+'" de "'+sn+'"? O cargo do bot também some.','Remover'))return;try{await removeBotFrom(sid,id);openSettings()}catch{toast('Não foi possível remover.')}};
-        ch.append(x);sh.append(ch);
-      }
-      card.append(sh);
-    }
-    c.append(card);
-  }
-};
 async function srvBots(c,sid){
   c.append(el('h1','','Bots'));
   c.append(el('div','sub','Para adicionar um bot, peça o código ao dono dele (aba "Meus bots") e cole abaixo. O bot ganha um cargo só dele, que não pode ser dado a outras pessoas.'));
@@ -2103,7 +2061,7 @@ async function srvBots(c,sid){
     c.append(sRow(u.name||'Bot','',rm));
   }
 }
-const TABS=[['account','Minha conta'],['bots','Meus bots'],['privacy','Privacidade e permissões'],['notif','Notificações'],['look','Aparência']];
+const TABS=[['account','Minha conta'],['privacy','Privacidade e permissões'],['notif','Notificações'],['look','Aparência']];
 function openSettings(tab){
   if(typeof tab==='string')sTab=tab;
   S.classList.remove('hidden');S.innerHTML='';
