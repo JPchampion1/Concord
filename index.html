@@ -624,6 +624,15 @@ body.dnd{cursor:grabbing}
 .tgrow{display:flex;gap:8px;align-items:center}
 .tgrow .tgbtn{width:44px;height:40px;flex:none;border-radius:4px;background:var(--inp);font-size:22px}
 .tgrow .tgbtn img{width:26px;height:26px}
+.tgrow{align-items:flex-end;flex-wrap:wrap;gap:16px;padding:16px;border-radius:8px;background:var(--bg2)}
+.tgf{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:700;color:#b5bac1}
+.tgrow .tgbtn{width:44px;height:44px;border:1px solid #3f4147;background:var(--bg1)}
+.tgrow .tgbtn:hover{border-color:var(--brand)}
+.tgrow input{width:120px;height:44px;padding:0 12px;border:1px solid #3f4147;border-radius:4px;background:var(--bg1);color:var(--txt);font-size:16px;font-weight:600;letter-spacing:1px}
+.tgrow input:focus{outline:none;border-color:var(--brand)}
+.tgrow input::placeholder{color:#6d6f78}
+.tgpv{display:flex;align-items:center;gap:8px;height:44px;font-weight:600;overflow:hidden}
+.tgpv .stag{margin:0}
 </style>
 </head>
 <body>
@@ -2572,13 +2581,17 @@ function srvProfile(c,sid){
   const tg=left.querySelector('.tgrow'),eb=el('button','tgbtn'),ti=document.createElement('input');
   eb.type='button';eb.title='Escolher emoji';ti.maxLength=4;ti.value=d.tag.t;ti.placeholder='TAG';
   const paintE=()=>{eb.textContent=d.tag.e;tw(eb)};
-  eb.onclick=()=>tagEmojiPicker(e=>{d.tag.e=e;paintE();dirty()});
-  ti.oninput=()=>{ti.value=d.tag.t=ti.value.replace(/[^\p{L}\p{N}]/gu,'').slice(0,4);dirty()};
-  paintE();tg.append(eb,ti);
+  eb.onclick=()=>tagEmojiPicker(e=>{d.tag.e=e;paintE();paintT();dirty()});
+  ti.oninput=()=>{ti.value=d.tag.t=ti.value.replace(/[^\p{L}\p{N}]/gu,'').slice(0,4);paintT();dirty()};
+  const field=(t,n)=>{const f=el('div','tgf',t);f.append(n);return f};
+  const pn=el('div','tgpv'),pt=el('span','stag');pn.append(el('span','',myName()),pt);
+  const paintT=()=>{pt.innerHTML='';if(d.tag.t){pt.append(el('span','',d.tag.e),el('span','',d.tag.t));tw(pt)}};
+  ti.setAttribute('aria-label','Texto da tag');
+  tg.append(field('EMOJI',eb),field('TEXTO',ti),field('PRÉVIA',pn));paintE();paintT();
   tg.nextElementSibling.append(btn('Usar tag no meu nome',()=>{
     if(!saved.tag.t||JSON.stringify(d.tag)!==JSON.stringify(saved.tag))return toast('Salve a tag primeiro.');
     wearTag(sid).then(()=>toast('Tag aplicada.')).catch(()=>toast('Não foi possível aplicar a tag.'));
-  },'sec'));
+  },'pri'));
   const sv=btn('Salvar alterações',async()=>{
     const name=d.name.trim();if(!name)return toast('Dê um nome ao servidor.');
     sv.disabled=true;
