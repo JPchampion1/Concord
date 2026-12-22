@@ -864,7 +864,18 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 .cbtn:hover{filter:brightness(1.3);transform:translateY(-2px)}
 .cbtn:active{transform:scale(.9)}
 @media(prefers-reduced-motion:reduce){.enter,#minicall,#ring>div,#ring .av{animation:none}.cbtn{transition:none}}
+.addl{max-height:300px;overflow:auto;margin-top:8px}
+.addr{display:flex;align-items:center;gap:10px;padding:8px;border-radius:6px;cursor:pointer}
+.addr:hover{background:var(--hov)}
+.addr[hidden]{display:none}
+.addr input{width:18px;height:18px;flex:none;accent-color:var(--brand)}
+.rmrole{background:none;border:0;color:var(--mut);cursor:pointer;font-size:18px}
+.rmrole:hover{color:var(--err)}
+.nfont{width:100%;height:38px;background:var(--inp);color:var(--txt);border:0;border-radius:4px;padding:0 8px}
+.nprev{margin:10px 0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
+.pside{overflow-y:auto}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
 <body>
 
@@ -1403,7 +1414,7 @@ async function profileView(uid){
   const d=view(`<div class="pbanner"></div><div class="pbody"><div class="pav"></div><div class="pname"></div><div class="puser"></div><div class="pst"></div><div class="pact"></div>
     <div class="pcard"><h4>Sobre mim</h4><div class="pbio"></div><h4>Membro desde</h4><div class="psince"></div></div><div class="phint"></div><div class="pfoot"></div></div>`);
   const av=avatar(name,uid);av.classList.add('big');d.querySelector('.pav').append(av);
-  const nm=d.querySelector('.pname'),bo=d.querySelector('.pbio'),act=d.querySelector('.pact'),hint=d.querySelector('.phint'),foot=d.querySelector('.pfoot');
+  const nm=deco(d.querySelector('.pname'),uid),bo=d.querySelector('.pbio'),act=d.querySelector('.pact'),hint=d.querySelector('.phint'),foot=d.querySelector('.pfoot');
   const dot=el('span','dot '+stCls(stOf(pres[uid])));av.append(dot); // bolinha de status no avatar
   d.querySelector('.psince').textContent=since?new Date(since).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—';
 
@@ -1447,6 +1458,18 @@ async function profileView(uid){
     };
     del.onclick=()=>{banData=null;banId='';bn.style.backgroundImage=''};
     side.append(el('h4','','Cor da faixa'),cor,el('h4','','Banner'),up,del,bf);
+    let ns=null; // só é gravado ao clicar em Salvar
+    if(isMe){
+      const atual=nameStyles[uid]||{};
+      const cn=document.createElement('input'),fs=document.createElement('select'),pv=el('div','nprev',name),sem=el('button','b2 lnk','Sem cor no nome');
+      let temCor=HEX.test(atual.c);
+      cn.type='color';cn.value=temCor?atual.c:'#f2f3f5';fs.className='nfont';sem.type='button';
+      for(const [k,[n,css]] of Object.entries(FONTS)){const o=new Option(n,k);o.style.fontFamily=css;fs.add(o)}
+      fs.value=FONTS[atual.f]?atual.f:'';
+      const prev=()=>{pv.style.color=temCor?cn.value:'';pv.style.fontFamily=FONTS[fs.value][1]},mud=()=>{ns={c:temCor?cn.value:'',f:fs.value};prev()};
+      cn.oninput=()=>{temCor=true;mud()};fs.onchange=mud;sem.onclick=()=>{temCor=false;mud()};prev();
+      side.append(el('h4','','Cor do nome'),cn,sem,el('h4','','Fonte do nome'),fs,pv,el('small','','Em servidores, a cor do cargo tem prioridade.'));
+    }
     d.querySelector('.pside')?.remove();d.prepend(side);d.classList.add('pedit');d.parentElement?.classList.add('wide');
     // escolha da tag (só é gravada ao clicar em Salvar)
     let tagSid; // undefined = sem mudança
@@ -1475,6 +1498,7 @@ async function profileView(uid){
         await saveProfile(n,b);
         if(banData){const id=push(ref(db,'images')).key;await set(ref(db,'images/'+id),banData);imgCache[id]=banData;banId=id;banData=null}
         await update(ref(db,'users/'+uid),{bannerColor:color||null,banner:banId||null});bColor=color;bImg=banId;delete peerCache[uid];
+        if(ns)await set(ref(db,'users/'+uid+'/nameStyle'),ns);
         if(tagSid!==undefined)await wearTag(tagSid);
         if(photo)await set(ref(db,'avatars/'+uid),photo);
         else if(photo===null)await remove(ref(db,'avatars/'+uid));
@@ -1944,7 +1968,7 @@ function addMsg(m,quiet){
   if(grouped){row.append(el('div','sp',hm))}else{const av=avatar(m.name,m.bot||m.uid);av.classList.add('lk');av.onclick=open;row.append(av)}
   const bd=el('div','bd');
   if(m.rp){const r=el('div','rp');r.append(el('b','','@'+String(m.rp.name||'?').slice(0,40)),el('span','',String(m.rp.t||'').replace(CE,':$1:').slice(0,100)));r.onclick=()=>jumpTo(m.rp.id);bd.append(r)}
-  if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;const rc=cur.sid?roleColor(cur.sid,m.bot||m.uid):'';if(rc)nb.style.color=rc;h.append(nb,...(m.bot||isBot(m.uid)?[botTag()]:[tagEl(m.uid)]),el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
+  if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;deco(nb,m.bot||m.uid);h.append(nb,...(m.bot||isBot(m.uid)?[botTag()]:[tagEl(m.uid)]),el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
   const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);ce(tx);bd.append(tx);tw(tx);if(onlyEmoji(m.text.replace(CE,'😀')))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.img)bd.append(picBox(m));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
   row.append(bd);
   if(m.id){
@@ -2246,7 +2270,7 @@ function peerPanel(box,uid,fallback){
   const wrap=el('div','pp');wrap.append(el('div','pbanner'));paintBanner(wrap.firstChild,c.bannerColor,c.banner);
   const body=el('div','pbody'),av=avatar(name,uid);av.classList.add('big');av.append(el('span','dot '+stCls(st)));
   const pav=el('div','pav');pav.append(av);
-  const nm=el('div','pname',name),us=el('div','puser',c.username?'@'+c.username:''),stt=el('div','pst',st!=='offline'&&ST[st]?ST[st][0]:'');
+  const nm=deco(el('div','pname',name),uid),us=el('div','puser',c.username?'@'+c.username:''),stt=el('div','pst',st!=='offline'&&ST[st]?ST[st][0]:'');
   const card=el('div','pcard'),bio=el('div','pbio',c.bio||'Nenhuma descrição.');if(!c.bio)bio.classList.add('nil');
   const since=el('div','psince',c.createdAt?new Date(c.createdAt).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'}):'—');
   card.append(el('h4','','Sobre mim'),bio,el('h4','','Membro desde'),since);
@@ -2259,6 +2283,21 @@ function peerPanel(box,uid,fallback){
     }).catch(()=>{});
   }
 }
+const FONTS={'':['Padrão',''],serif:['Clássica','Georgia,serif'],mono:['Máquina','"Courier New",monospace'],cursiva:['Cursiva','Pacifico,cursive'],hq:['Quadrinhos','Bangers,cursive'],pixel:['Pixel','"Press Start 2P",monospace'],futuro:['Futurista','Orbitron,sans-serif'],retro:['Retrô','Lobster,cursive']};
+const nameStyles={},HEX=/^#[0-9a-f]{6}$/i;
+function paintName(e){
+  const st=nameStyles[e.dataset.nu]||{};
+  e.style.color=e.dataset.rc||(HEX.test(st.c)?st.c:''); // cargo com cor ganha da cor decorativa
+  e.style.fontFamily=(FONTS[st.f]||FONTS[''])[1];
+}
+function deco(e,uid){
+  e.dataset.nu=uid;e.dataset.rc=cur.sid?roleColor(cur.sid,uid):'';
+  if(!(uid in nameStyles)){
+    nameStyles[uid]={};
+    onValue(ref(db,'users/'+uid+'/nameStyle'),s=>{nameStyles[uid]=s.val()||{};document.querySelectorAll('[data-nu="'+CSS.escape(uid)+'"]').forEach(paintName)},()=>{delete nameStyles[uid]});
+  }
+  paintName(e);return e;
+}
 function drawMembers(){
   const box=$('members');if(!me)return;fillUnames();box.innerHTML='';box.classList.remove('peer');delete box.dataset.peer;
   const dd=cur.dm&&dmList[cur.dm];
@@ -2270,7 +2309,7 @@ function drawMembers(){
     box.append(el('h3','',label+' — '+g.length));
     for(const x of g){
       const r=el('div','mb'+(on?'':' off')),a=avatar(x.name,x.uid);a.append(el('span','dot '+stCls(x.st)));
-      r.append(a,el('span','',x.name));r.append(x.bot?botTag():tagEl(x.uid));r.onclick=()=>profileView(x.uid);box.append(r);
+      r.append(a,deco(el('span','',x.name),x.uid));r.append(x.bot?botTag():tagEl(x.uid));r.onclick=()=>profileView(x.uid);box.append(r);
     }
   }
 }
@@ -2913,8 +2952,26 @@ function mkPicker(init,onApply){
   w.querySelector('.ap').onclick=()=>onApply(hsv2hex(h,s,v));
   upd();return w;
 }
+function addToRole(sid,rid,nome,list,done){
+  const d=view('<div class="pad"><h2></h2><input id="mIn" placeholder="Buscar usuário" autocomplete="off"><div class="addl"></div><div class="err"></div></div><div class="foot2"><button class="b2 lnk" id="mBack">Cancelar</button><button class="b2 pri" id="mOk">Adicionar</button></div>');
+  d.querySelector('h2').textContent='Adicionar a '+(nome||'cargo');
+  const box=d.querySelector('.addl'),pick=new Set(),inp=d.querySelector('#mIn');
+  list.forEach(([uid,u])=>{
+    const l=el('label','addr'),c=document.createElement('input');c.type='checkbox';c.onchange=()=>c.checked?pick.add(uid):pick.delete(uid);
+    l.append(c,avatar(u.name||'?',uid),el('span','',u.name||'?'));box.append(l);
+  });
+  if(!list.length)box.append(el('p','','Todos os membros já têm este cargo.'));
+  inp.oninput=()=>box.querySelectorAll('.addr').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(inp.value.trim().toLowerCase()));
+  d.querySelector('#mBack').onclick=()=>{closeModal();done()};
+  d.querySelector('#mOk').onclick=async()=>{
+    if(!pick.size)return say(d,'Marque pelo menos uma pessoa.');
+    const up={};pick.forEach(u=>up['servers/'+sid+'/members/'+u+'/roles/'+rid]=true);
+    try{await update(ref(db),up);closeModal();done()}catch{say(d,'Não foi possível adicionar.')}
+  };
+  showModal(d);
+}
 function srvRoles(c,sid,sel,sub){
-  const R=rolesOf(sid),ids=['everyone',...rolePos(R)];sel=R[sel]?sel:'everyone';
+  const R=rolesOf(sid),ids=[...rolePos(R),'everyone'];sel=R[sel]?sel:'everyone';
   const r=R[sel],base='servers/'+sid+'/roles/'+sel,ev=sel==='everyone';
   const members=Object.entries((srvMeta[sid]||{}).members||{}),count=members.filter(([,u])=>(u.roles||{})[sel]).length;
   const tabs=ev?[['perm','Permissões']]:[['exib','Exibição'],['perm','Permissões'],['mem','Gerenciar membros ('+count+')']];
@@ -2960,8 +3017,14 @@ function srvRoles(c,sid,sel,sub){
     const u=((srvMeta[sid]||{}).members||{})[r.bot]||{},sx=sw(true,()=>{});sx.querySelector('input').disabled=true;
     main.append(el('div','sub','Este cargo é exclusivo do bot e não pode ser dado a outras pessoas. Para tirá-lo, remova o bot do servidor.'),sRow(u.name||r.name||'Bot','',sx));
   }else{
-    members.sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name))).forEach(([uid,u])=>{
-      main.append(sRow(u.name||'?','',sw(!!(u.roles||{})[sel],v=>set(ref(db,'servers/'+sid+'/members/'+uid+'/roles/'+sel),v?true:null).then(again).catch(fail))));
+    members.sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));
+    const has=members.filter(([,u])=>(u.roles||{})[sel]),rest=members.filter(([,u])=>!(u.roles||{})[sel]);
+    const plus=ib('b2 pri','plus');plus.append(' Adicionar membros');plus.type='button';
+    plus.onclick=()=>addToRole(sid,sel,r.name,rest,again);main.append(plus);
+    if(!has.length)main.append(el('div','sub','Ninguém tem este cargo ainda.'));
+    has.forEach(([uid,u])=>{
+      const x=ib('rmrole','x');x.title='Tirar do cargo';x.onclick=()=>set(ref(db,'servers/'+sid+'/members/'+uid+'/roles/'+sel),null).then(again).catch(fail);
+      main.append(sRow(u.name||'?','',x));
     });
   }
   wrap.append(side,main);c.append(wrap);
