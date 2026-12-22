@@ -885,6 +885,10 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 #devmenu button.on{color:var(--brand);font-weight:600}
 #devmenu input{width:100%;accent-color:var(--brand)}
 #devmenu small{display:block;padding:8px;color:var(--mut)}
+#me{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:296px;box-sizing:border-box;z-index:6;border-radius:10px;border:1px solid #3a3c43;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#side,#servers{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+@media(max-width:900px){#me{width:256px}}
+@media(max-width:700px){#me{left:-56px;width:calc(100% + 48px)}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -976,7 +980,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const ICON={
   head:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
   headoff:'<path d="M4 15v-3a8 8 0 0 1 16 0v3M3 3l18 18"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
-  chev:'<path d="M6 9l6 6 6-6"/>',
+  chevd:'<path d="M6 9l6 6 6-6"/>',
   minimize:'<path d="M4 14h6v6M10 14l-7 7M20 10h-6V4M14 10l7-7"/>',
   expand:'<path d="M14 3h7v7M21 3l-7 7M10 21H3v-7M3 21l7-7"/>',
   mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -1134,7 +1138,7 @@ async function sair(){
 }
 $('logout').onclick=sair;
 $('meSt').onclick=e=>{e.stopPropagation();statusView()};
-$('me').onclick=e=>{if(!e.target.closest('#logout,#setBtn'))profileView(me.uid)};
+$('me').onclick=e=>{if(e.target.closest('#meAv,.nm')&&!e.target.closest('#meSt'))profileView(me.uid)};
 
 /* ---------- Estado ---------- */
 let inviteParam=new URLSearchParams(location.search).get('convite');
@@ -3740,7 +3744,7 @@ function applyVoice(){
 }
 function setMuted(v){selfMute=v;if(!v)selfDeaf=false;v?sfx(420,300):sfx(300,420);applyVoice()}
 function setDeaf(v){selfDeaf=v;v?sfx(360,240):sfx(240,360);applyVoice()}
-const meMic=ib('mev','mic'),meMicD=ib('mevd','chev'),meEar=ib('mev','head'),meEarD=ib('mevd','chev');
+const meMic=ib('mev','mic'),meMicD=ib('mevd','chevd'),meEar=ib('mev','head'),meEarD=ib('mevd','chevd');
 meMicD.title='Dispositivo de entrada';meEarD.title='Dispositivo de saída';
 $('setBtn').before(meMic,meMicD,meEar,meEarD);
 function paintMeVoice(){
