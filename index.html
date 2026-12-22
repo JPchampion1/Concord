@@ -211,6 +211,14 @@ button{cursor:pointer;border:0}
 .ced canvas{width:192px;height:192px;border:1px dashed var(--mut);border-radius:8px;touch-action:none;cursor:move}
 .ced input:not([type=range]){height:36px;padding:0 10px;border:0;border-radius:3px;background:var(--inp)}
 .crow .cemo{width:32px;height:32px}
+.crop{position:fixed;inset:0;z-index:998;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.75)}
+.cpc{width:100%;max-width:392px;padding:16px;border-radius:10px;background:var(--bg3);color:var(--txt)}
+.cpc h2{margin:0 0 12px;font-size:20px}
+.cpc canvas{display:block;width:100%;border-radius:8px;background:var(--bg1);touch-action:none;cursor:move}
+.cpt{display:flex;align-items:center;gap:12px;margin:14px 0}
+.cpt input{flex:1;min-width:0}
+.cpa{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.cpa .lnk{margin-right:auto}
 .cdesc{color:var(--mut)}
 .cgrid{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 .cbtn{width:48px;height:48px;padding:0;border-radius:50%;background:none;border:0;transition:transform .15s}
@@ -896,6 +904,51 @@ let photos={};
 const applyPhoto=a=>{const p=photos[a.dataset.uid];a.style.backgroundImage=p?`url("${p}")`:'';a.style.backgroundSize='cover';a.style.backgroundPosition='center';a.style.color=p?'transparent':''};
 const avatar=(name,uid)=>{const a=el('div','av',(name||'?')[0].toUpperCase());a.dataset.uid=uid||name;a.style.background=colorOf(uid||name);applyPhoto(a);return a};
 // reduz a imagem no navegador e devolve base64 (data URL JPEG)
+// editor de imagem: arrastar, zoom e girar. round = foto de perfil; senão emoji quadrado
+function cropImage(file,round){
+  return new Promise((ok,no)=>{
+    const im=new Image(),url=URL.createObjectURL(file);
+    im.onerror=()=>{URL.revokeObjectURL(url);no(new Error('img'))};
+    im.onload=()=>{
+      URL.revokeObjectURL(url);
+      const F=240,W=360,H=280;let z=1,x=0,y=0,rot=0,last=null;
+      const draw=(g,cx,cy,k)=>{
+        const s=(round?Math.max:Math.min)(F/im.width,F/im.height)*z;
+        g.save();g.translate(cx+x*k,cy+y*k);g.rotate(rot*Math.PI/2);g.drawImage(im,-im.width*s*k/2,-im.height*s*k/2,im.width*s*k,im.height*s*k);g.restore();
+      };
+      const wrap=el('div','crop'),card=el('div','cpc'),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      const g=cv.getContext('2d');
+      const paint=()=>{
+        if(round){ // não deixa sobrar buraco no círculo
+          const s=Math.max(F/im.width,F/im.height)*z,mx=((rot%2?im.height:im.width)*s-F)/2,my=((rot%2?im.width:im.height)*s-F)/2;
+          x=Math.max(-mx,Math.min(mx,x));y=Math.max(-my,Math.min(my,y));
+        }
+        g.clearRect(0,0,W,H);draw(g,W/2,H/2,1);
+        const hole=()=>round?g.arc(W/2,H/2,F/2,0,7):g.rect((W-F)/2,(H-F)/2,F,F);
+        g.fillStyle='rgba(0,0,0,.6)';g.beginPath();g.rect(0,0,W,H);hole();g.fill('evenodd');
+        g.strokeStyle='#fff';g.lineWidth=4;g.beginPath();hole();g.stroke();
+      };
+      cv.onpointerdown=e=>{last=e;cv.setPointerCapture(e.pointerId)};
+      cv.onpointermove=e=>{if(!last)return;const k=W/cv.clientWidth;x+=(e.clientX-last.clientX)*k;y+=(e.clientY-last.clientY)*k;last=e;paint()};
+      cv.onpointerup=cv.onpointercancel=()=>last=null;
+      const zoom=document.createElement('input');zoom.type='range';zoom.min=round?1:.5;zoom.max=5;zoom.step=.01;zoom.value=1;zoom.setAttribute('aria-label','Zoom');
+      zoom.oninput=()=>{z=+zoom.value;paint()};
+      const done=v=>{document.removeEventListener('keydown',esc,true);wrap.remove();ok(v)};
+      const esc=e=>{if(e.key==='Escape'){e.stopPropagation();done(null)}};
+      const apply=()=>{
+        const N=128,c=document.createElement('canvas');c.width=c.height=N;const o=c.getContext('2d');
+        if(round){o.fillStyle='#fff';o.fillRect(0,0,N,N)}
+        draw(o,N/2,N/2,N/F);done(round?c.toDataURL('image/jpeg',.85):c.toDataURL('image/png'));
+      };
+      const tools=el('div','cpt'),acts=el('div','cpa');
+      tools.append(zoom,btn('↻',()=>{rot=(rot+1)%4;paint()},'b2 sec'));tools.lastChild.title='Girar';
+      acts.append(btn('Redefinir',()=>{z=1;x=y=rot=0;zoom.value=1;paint()},'lnk'),btn('Cancelar',()=>done(null),'b2 sec'),btn('Aplicar',apply,'pri'));
+      card.setAttribute('role','dialog');card.append(el('h2','','Editar imagem'),cv,tools,acts);wrap.append(card);document.body.append(wrap);
+      document.addEventListener('keydown',esc,true);paint();
+    };
+    im.src=url;
+  });
+}
 function shrink(file,max,q,square){
   return new Promise((ok,no)=>{
     const img=new Image(),url=URL.createObjectURL(file);
@@ -1241,7 +1294,7 @@ async function profileView(uid){
       const fi=document.createElement('input');fi.type='file';fi.accept='image/*';
       fi.onchange=async()=>{
         const f=fi.files[0];if(!f)return;
-        try{photo=(await shrink(f,128,.82,true)).url;preview(photo)}catch{hint.textContent='Não foi possível ler essa imagem.'}
+        try{const v=await cropImage(f,true);if(v){photo=v;preview(photo)}}catch{hint.textContent='Não foi possível ler essa imagem.'}
       };
       fi.click();
     };
@@ -2313,7 +2366,7 @@ async function botOnMessage(id,sid,cid,key,m){
 /* --- telas --- */
 function botPhoto(id){
   const fi=document.createElement('input');fi.type='file';fi.accept='image/*';
-  fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{const {url}=await shrink(f,128,.82,true);await set(ref(db,'avatars/'+id),url);toast('Foto salva.');openSettings()}catch{toast('Não foi possível salvar a foto.')}};
+  fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{const url=await cropImage(f,true);if(!url)return;await set(ref(db,'avatars/'+id),url);toast('Foto salva.');openSettings()}catch{toast('Não foi possível salvar a foto.')}};
   fi.click();
 }
 function botCodeModal(id,code){
@@ -2658,34 +2711,24 @@ function srvEmojis(c,sid){
       }));list.append(row);
     }
   };
-  file.onchange=()=>{
+  file.onchange=async()=>{
     const f=file.files[0];file.value='';if(!f)return;
-    const im=new Image(),url=URL.createObjectURL(f);
-    im.onerror=()=>{URL.revokeObjectURL(url);toast('Não consegui abrir essa imagem.')};
-    im.onload=()=>{
-      URL.revokeObjectURL(url);
-      const cv=document.createElement('canvas');cv.width=cv.height=128;
-      const g=cv.getContext('2d'),base=Math.min(128/im.width,128/im.height);let z=1,x=0,y=0,last=null;
-      const paint=()=>{const k=base*z,w=im.width*k,hh=im.height*k;g.clearRect(0,0,128,128);g.drawImage(im,(128-w)/2+x,(128-hh)/2+y,w,hh)};
-      cv.onpointerdown=e=>{last=e;cv.setPointerCapture(e.pointerId)};
-      cv.onpointermove=e=>{if(!last)return;const k=128/cv.clientWidth;x+=(e.clientX-last.clientX)*k;y+=(e.clientY-last.clientY)*k;last=e;paint()};
-      cv.onpointerup=cv.onpointercancel=()=>last=null;
-      const zoom=document.createElement('input');zoom.type='range';zoom.min=.5;zoom.max=5;zoom.step=.05;zoom.value=1;zoom.setAttribute('aria-label','Zoom');zoom.oninput=()=>{z=+zoom.value;paint()};
-      const nm=document.createElement('input');nm.maxLength=20;nm.placeholder='nome_do_emoji';nm.setAttribute('aria-label','Nome do emoji');
-      const sv=btn('Salvar emoji',async()=>{
-        const name=nm.value.trim().toLowerCase();
-        if(!/^[a-z0-9_]{2,20}$/.test(name))return toast('Nome: 2 a 20 letras sem acento, números ou _.');
-        if(srvMeta[sid]?.emojis?.[name])return toast('Já existe um emoji com esse nome.');
-        sv.disabled=true;
-        try{
-          const id=push(ref(db,'images')).key,data=cv.toDataURL('image/png');
-          await set(ref(db,'images/'+id),data);await set(ref(db,'servers/'+sid+'/emojis/'+name),id);imgCache[id]=data;
-          ed.replaceChildren();setTimeout(draw,200);
-        }catch{sv.disabled=false;toast('Não foi possível salvar o emoji.')}
-      },'pri');
-      ed.replaceChildren(cv,zoom,nm,sv);paint();
-    };
-    im.src=url;
+    let data;try{data=await cropImage(f,false)}catch{return toast('Não consegui abrir essa imagem.')}
+    if(!data)return;
+    const pv=new Image();pv.src=data;pv.alt='Prévia do emoji';pv.width=pv.height=64;
+    const nm=document.createElement('input');nm.maxLength=20;nm.placeholder='nome_do_emoji';nm.setAttribute('aria-label','Nome do emoji');
+    const sv=btn('Salvar emoji',async()=>{
+      const name=nm.value.trim().toLowerCase();
+      if(!/^[a-z0-9_]{2,20}$/.test(name))return toast('Nome: 2 a 20 letras sem acento, números ou _.');
+      if(srvMeta[sid]?.emojis?.[name])return toast('Já existe um emoji com esse nome.');
+      sv.disabled=true;
+      try{
+        const id=push(ref(db,'images')).key;
+        await set(ref(db,'images/'+id),data);await set(ref(db,'servers/'+sid+'/emojis/'+name),id);imgCache[id]=data;
+        ed.replaceChildren();setTimeout(draw,200);
+      }catch{sv.disabled=false;toast('Não foi possível salvar o emoji.')}
+    },'pri');
+    ed.replaceChildren(pv,nm,sv);nm.focus();
   };
   draw();
 }
