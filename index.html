@@ -894,6 +894,7 @@ const auth=getAuth(app), db=getDatabase(app);
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const ICON={
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   pencil:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -1121,7 +1122,7 @@ onAuthStateChanged(auth,u=>{
 });
 
 /* ---------- Servidores ---------- */
-let srvList={},srvMeta={},srvUn={},imgCache={};
+let srvList={},srvMeta={},srvUn={},chMeta={},imgCache={};
 const loadImg=async id=>{if(imgCache[id])return imgCache[id];const v=(await get(ref(db,'images/'+id))).val();if(v)imgCache[id]=v;return v};
 // só o dono grava: resumo das permissões que as regras do Firebase conseguem conferir
 function staffSync(sid){
@@ -1137,11 +1138,14 @@ function staffSync(sid){
   if(Object.keys(up).length)update(ref(db),up).catch(()=>{});
 }
 function syncSrv(list){
-  for(const id of Object.keys(srvUn))if(!list[id]){srvUn[id]();delete srvUn[id];delete srvMeta[id]}
-  for(const id of Object.keys(list))if(!srvUn[id])srvUn[id]=onValue(ref(db,'servers/'+id),sn=>{
+  for(const id of Object.keys(srvUn))if(!list[id]){srvUn[id]();delete srvUn[id];delete srvMeta[id];delete chMeta[id]}
+  for(const id of Object.keys(list))if(!srvUn[id]){const a=onValue(ref(db,'servers/'+id),sn=>{
     if(!sn.exists()){remove(ref(db,'userServers/'+me.uid+'/'+id)).catch(()=>{});return} // servidor excluído
-    srvMeta[id]=sn.val();staffSync(id);drawServers(srvList);if(cur.sid===id){srvHead();refreshChans()}
+    srvMeta[id]=sn.val();staffSync(id);accSync(id);drawServers(srvList);if(cur.sid===id){srvHead();refreshChans()}
   });
+    const b=onValue(ref(db,'channels/'+id),c=>{chMeta[id]=c.val()||{};accSync(id)},()=>{});
+    srvUn[id]=()=>{a();b()};
+  }
 }
 function srvHead(){const m=srvMeta[cur.sid];if(!m)return;$('sTitle').textContent=m.name;$('srvSet').classList.toggle('hidden',!(m.owner===me.uid||permIn(cur.sid,me.uid,'manage_server')||permIn(cur.sid,me.uid,'manage_roles')));$('invite').classList.toggle('hidden',!permIn(cur.sid,me.uid,'invite'));$('srvLeave').classList.toggle('hidden',m.owner===me.uid)}
 function paintSrv(b,sid,nm){
@@ -1712,13 +1716,14 @@ function pickServer(sid,name,cid){
 /* ---------- Canais ---------- */
 function drawChannels(chs){
   lastChs=chs||{};const box=$('chans'),sid=cur.sid;box.innerHTML='';
+  const ti=$('chtitle').querySelector('i');if(ti&&!cur.dm&&lastChs[cur.cid])ti.replaceWith(chIc(lastChs[cur.cid]));
   const cats=(srvMeta[sid]||{}).cats||{},mc=permIn(sid,me.uid,'manage_channels'),{L,order}=layoutOf(lastChs,cats);
   const h=el('div','chead');h.append(el('span','','Canais'));
   if(mc){const bt=el('div','cb'),ac=ib('','folder'),add=ib('','plus');ac.title='Criar categoria';ac.onclick=catView;add.title='Criar canal';add.onclick=()=>channelView('');bt.append(ac,add);h.append(bt)}
   box.append(h);
   const vis=id=>mc||permIn(sid,me.uid,'view',lastChs[id]);
   const cog=(kind,id)=>{const g=el('span','cog');g.innerHTML=ic('settings');g.title=kind==='cat'?'Editar categoria':'Editar canal';g.onclick=e=>{e.stopPropagation();kind==='cat'?permView(sid,kind,id):chanSettings(sid,id)};return g};
-  const row=id=>{const c=lastChs[id],b=el('button','ch'+(id===cur.cid?' on':''));b.dataset.cid=id;b.append(el('i','','#'),document.createTextNode(c.name));if(mc)b.append(cog('ch',id));b.onclick=()=>pickChannel(id,c.name);return b};
+  const row=id=>{const c=lastChs[id],b=el('button','ch'+(id===cur.cid?' on':''));b.dataset.cid=id;b.append(chIc(c),document.createTextNode(c.name));if(mc)b.append(cog('ch',id));b.onclick=()=>pickChannel(id,c.name);return b};
   const g0=el('div','kg');g0.dataset.cat='';L[''].filter(vis).forEach(id=>g0.append(row(id)));box.append(g0);
   for(const k of order){
     const ids=L[k].filter(vis);if(!ids.length&&!mc)continue;
@@ -1732,7 +1737,7 @@ function drawChannels(chs){
 function pickChannel(cid,name){
   stop('msg');cur.cid=cid;last=null;msgList=[];clearReply();clearPend();loadOwner();
   document.querySelectorAll('.ch').forEach(b=>b.classList.toggle('on',b.dataset.cid===cid));
-  const t=$('chtitle');t.innerHTML='';t.append(el('i','','#'),document.createTextNode(name));
+  const t=$('chtitle');t.innerHTML='';t.append(chIc(lastChs[cid]),document.createTextNode(name));
   const box=$('msgs');box.innerHTML='';
   const e=el('div','empty');e.id='emptyMsg';e.append(el('h2','','Bem-vindo ao #'+name),el('div','','Este é o começo do canal. Mande a primeira mensagem!'));box.append(e);
   const inp=$('msgIn');slowUI();if(!inp.disabled&&!matchMedia('(pointer:coarse)').matches)inp.focus();
@@ -2912,6 +2917,43 @@ function catView(){
   };
   d.querySelector('#mBack').onclick=closeModal;d.querySelector('#mOk').onclick=go;enter(inp,go);showModal(d);
 }
+const isPriv=(sid,c)=>!!((effOw(sid,c).everyone||{}).deny||{}).view;
+function chIc(c){const i=el('i','','#');if(c&&isPriv(cur.sid,c)){i.innerHTML=ic('lock');i.title='Canal privado'}return i}
+// grava quem pode ler cada canal privado (é o que as regras do banco conferem)
+async function accSync(sid){
+  const m=srvMeta[sid],chs=chMeta[sid];if(!m||!me||!chs)return;
+  const canCh=permIn(sid,me.uid,'manage_channels');if(!canCh&&!permIn(sid,me.uid,'manage_roles'))return;
+  try{
+    const old=(await get(ref(db,'access/'+sid))).val()||{},up={},mem=m.members||{};
+    for(const cid of new Set([...Object.keys(chs),...Object.keys(old)])){
+      const c=chs[cid],priv=!!c&&isPriv(sid,c);
+      if(c&&canCh&&!!c.priv!==priv)up['channels/'+sid+'/'+cid+'/priv']=priv||null;
+      for(const u of new Set([...Object.keys(mem),...Object.keys(old[cid]||{})])){
+        const v=priv&&!!mem[u]&&(permIn(sid,u,'view',c)||permIn(sid,u,'manage_channels'));
+        if(v!==!!(old[cid]||{})[u])up['access/'+sid+'/'+cid+'/'+u]=v||null;
+      }
+    }
+    if(Object.keys(up).length)await update(ref(db),up);
+  }catch(e){console.warn('accSync',e)}
+}
+function privBox(sid,ow,locked,save){
+  const box=el('div');if(!((ow.everyone||{}).deny||{}).view)return box;
+  const h=el('h3','','Canal privado');h.style.cssText='display:flex;gap:8px;align-items:center;margin:20px 0 4px';h.insertAdjacentHTML('afterbegin',ic('lock'));
+  box.append(h,el('div','sub',locked?'Desligue a sincronização para mudar os cargos.':'Escolha os cargos que poderão ver este canal.'));
+  const R=rolesOf(sid);
+  for(const r of rolePos(R)){
+    const name=R[r].name||'cargo';
+    if((R[r].perms||{}).administrator){box.append(sRow(name,'Administrador: sempre tem acesso',el('span','','Fixo')));continue}
+    const t=sw(!!((ow[r]||{}).allow||{}).view,v=>{
+      const o=JSON.parse(JSON.stringify(ow)),e=o[r]||{};e.allow=e.allow||{};e.deny=e.deny||{};
+      delete e.deny.view;if(v)e.allow.view=true;else delete e.allow.view;
+      o[r]=e;save(o);
+    });
+    if(locked){t.style.pointerEvents='none';t.style.opacity=.5}
+    box.append(sRow(name,'',t));
+  }
+  return box;
+}
 function permView(sid,kind,id,roleSel){
   const cats=(srvMeta[sid]||{}).cats||{},obj=kind==='cat'?cats[id]:lastChs[id];if(!obj){closeModal();return}
   const R=rolesOf(sid),rids=['everyone',...rolePos(R)];roleSel=R[roleSel]?roleSel:'everyone';
@@ -2943,6 +2985,7 @@ function permView(sid,kind,id,roleSel){
     try{await update(ref(db,path),{ow:Object.keys(o).length?o:null});permView(sid,kind,id,roleSel)}catch{toast('Não foi possível salvar.')}
   };
   const rows=d.querySelector('#pvRows');
+  rows.before(privBox(sid,ow,synced,async o=>{try{await update(ref(db,path),{ow:o});permView(sid,kind,id,roleSel)}catch{toast('Não foi possível salvar.')}}));
   for(const p of CH_PERMS){
     const cur_=((ow[roleSel]||{}).allow||{})[p]?'allow':((ow[roleSel]||{}).deny||{})[p]?'deny':'none';
     const tri=el('div','tri');
@@ -3006,6 +3049,7 @@ function chanSettings(sid,id,tab,roleSel){
     if(Object.keys(e).length)o[roleSel]=e;else delete o[roleSel];
     try{await update(ref(db,path),{ow:Object.keys(o).length?o:null});again()}catch{toast('Não foi possível salvar.')}
   };
+  c.append(privBox(sid,ow,synced,async o=>{try{await update(ref(db,path),{ow:o});again()}catch{toast('Não foi possível salvar.')}}));
   for(const p of CH_PERMS){
     const cv=((ow[roleSel]||{}).allow||{})[p]?'allow':((ow[roleSel]||{}).deny||{})[p]?'deny':'none';
     const tri=el('div','tri');
