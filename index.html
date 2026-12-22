@@ -865,7 +865,13 @@ $('authForm').onsubmit=async ev=>{
     }else await signInWithEmailAndPassword(auth,em,pw);
   }catch(x){regBusy=false;fail(x)}
 };
-$('logout').onclick=()=>signOut(auth);
+// desliga a presença e os bots enquanto ainda há login; depois de sair, o banco recusa
+async function sair(){
+  stopBots();stop('conn');
+  if(me){const pr=ref(db,'presence/'+me.uid);try{await onDisconnect(pr).cancel();await set(pr,'offline')}catch{}}
+  await signOut(auth);
+}
+$('logout').onclick=sair;
 $('meSt').onclick=e=>{e.stopPropagation();statusView()};
 $('me').onclick=e=>{if(!e.target.closest('#logout,#setBtn'))profileView(me.uid)};
 
@@ -932,7 +938,7 @@ onAuthStateChanged(auth,u=>{
   const pr=ref(db,'presence/'+u.uid);
   get(ref(db,'users/'+u.uid+'/status')).then(v=>v.val()).catch(()=>null).then(v=>{
     myStatus=ST[v]?v:'online';paintMe();
-    onValue(ref(db,'.info/connected'),s=>{if(s.val()){onDisconnect(pr).set('offline');set(pr,myStatus)}});
+    stop('conn');un.conn=onValue(ref(db,'.info/connected'),s=>{if(s.val()&&me&&me.uid===u.uid){onDisconnect(pr).set('offline');set(pr,myStatus)}});
   });
   onValue(ref(db,'presence'),s=>{pres=s.val()||{};drawMembers()});
   onValue(ref(db,'avatars'),s=>{photos=s.val()||{};document.querySelectorAll('.av[data-uid]').forEach(applyPhoto)});
@@ -2265,7 +2271,7 @@ function openSettings(tab){
   const nav=el('nav'),sec=el('section'),c=el('div','sc'+(sTab==='look'?' flat':'')),x=ib('sx','x');x.setAttribute('aria-label','Fechar');x.onclick=closeSettings;
   nav.append(el('h3','','Configurações'));
   for(const [k,n] of TABS)nav.append(btn(n,()=>openSettings(k),'sn'+(k===sTab?' on':'')));
-  nav.append(btn('Sair',()=>{closeSettings();signOut(auth)},'sn red'));
+  nav.append(btn('Sair',()=>{closeSettings();sair()},'sn red'));
   sec.append(c);S.append(nav,sec,x);PAGES[sTab](c);
 }
 const closeSettings=()=>S.classList.add('hidden');
