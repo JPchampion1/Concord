@@ -2187,6 +2187,7 @@ const PAGES={
       const on=P.theme==='light',bt=el('button','tema'+(on?' on':'')),dot=el('i');bt.type='button';bt.setAttribute('aria-pressed',on);dot.style.background='#ffffff';
       bt.append(dot,el('span','','Branco'));bt.onclick=()=>{if(!on)fakeBan()};th.append(bt);
     }
+    th.append(th.children[3]);th.style.flexWrap='wrap'; // Personalizado fica por último
     c.append(sRow('Tema'),th);
     if(P.theme==='custom')c.append(customBox());
     const sa=el('div','swatches');
