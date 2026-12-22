@@ -663,7 +663,10 @@ body[data-theme="custom"] :is(#me,#form textarea,#attach,#recbar){background:#00
 #recLive i{width:3px;flex:none;border-radius:2px;background:var(--brand)}
 #recBig{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .aud .wv{flex:1;min-width:0;height:32px;display:flex;align-items:center;gap:2px;cursor:pointer}
-.aud .wv i{flex:1;min-width:0;border-radius:2px;background:#6d6f78}
+.aud .wv i{flex:1 1 3px;min-width:1px;border-radius:2px;background:#6d6f78}
+.m .bd:has(.aud){flex:1}
+.aud{width:320px;max-width:100%;box-sizing:border-box}
+@media(max-width:400px){.aud .wv{gap:1px}}
 .aud .wv i.on{background:var(--brand)}
 </style>
 </head>
