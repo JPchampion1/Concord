@@ -930,6 +930,49 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 .csgrid .em:hover{background:var(--hov)}
 #csE img.emoji,.csgrid img.emoji{width:24px;height:24px}
 .bubble img.emoji,.mcs img.emoji,#meSt img.emoji{width:1.2em;height:1.2em;vertical-align:-.2em}
+/* ---------- CELULAR: interfaces novas ---------- */
+@media(max-width:700px){
+  #callbar{padding:6px 8px;font-size:13px}
+  #callbar.dmstage{padding:14px 8px;gap:12px}
+  .circles .av{width:64px;height:64px;font-size:24px}
+  #lobby.stage{padding:8px 8px calc(10px + env(safe-area-inset-bottom,0px))}
+  .tiles{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;overflow-y:auto;min-height:0}
+  .tile{flex:none;width:100%}
+  .tile .av{width:64px;height:64px;font-size:24px}
+  #lobby button:not(.cbtn){min-height:44px}
+  #callbar .cbtn,#lobby .cbtn{width:58px;height:48px}
+  /* janelinha no alto, pra não tampar a caixa de mensagem */
+  #minicall{top:calc(56px + env(safe-area-inset-top,0px));bottom:auto;right:8px;flex-direction:row;align-items:center;max-width:calc(100vw - 16px);padding:6px}
+  #minicall .circles{flex-wrap:nowrap;overflow:hidden;max-width:96px;padding:4px}
+  #minicall .circles .av{width:30px;height:30px;font-size:13px;flex:none}
+  #minicall .cbtn{width:40px;height:40px}
+  #ring>div{width:calc(100vw - 48px);box-sizing:border-box}
+  #ring button{min-height:48px;min-width:110px}
+  .callbtn{width:44px;height:44px}
+  .vchat{padding:8px;margin-top:-6px;margin-bottom:-6px}
+  /* menus sobem de baixo */
+  #devmenu{left:8px!important;right:8px;width:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;max-height:70vh}
+  #devmenu button{min-height:44px}
+  #me{gap:2px}
+  #me button.mev{padding:8px 4px}
+  #me button.mevd{padding:8px 2px;margin-left:-2px}
+  #me #logout{padding:6px 2px}
+  #nsm{padding:0;align-items:end}
+  #nsm>div{width:100%;max-height:88dvh;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+  .nsgrid button{height:56px}
+  .nscolors button,.nscolors input{width:40px;height:40px}
+  .nsacts .b2{flex:1;height:44px}
+  .csgrid{height:30dvh}
+  .csgrid .em{width:42px;height:42px}
+  #mIn,#csQ,#csX,.nfont{font-size:16px} /* evita o zoom automático do iPhone */
+  .addl{max-height:40dvh}
+  .addr{min-height:44px}
+  .rmrole{width:44px;height:44px}
+}
+@media(max-width:600px){
+  .pedit{display:flex;flex-direction:column}
+  .pedit>.pside{order:3;border-right:0;border-top:1px solid var(--hov);overflow:visible}
+}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Creepster&family=Fredoka:wght@600&family=UnifrakturMaguntia&family=Permanent+Marker&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
