@@ -199,6 +199,8 @@ button{cursor:pointer;border:0}
 .fcard{width:100%;max-width:420px;padding:24px;text-align:center;border-radius:8px;background:#2b2d31;border-top:6px solid var(--err)}
 .fcard h2{margin:0 0 8px;color:#fff}
 .fcard p{margin:0 0 20px;color:#b5bac1}
+.fcard .b2+.b2{margin-top:8px}
+.fcard .b2.sec{color:#fff}
 .cdesc{color:var(--mut)}
 .cgrid{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 .cbtn{width:48px;height:48px;padding:0;border-radius:50%;background:none;border:0;transition:transform .15s}
@@ -2071,7 +2073,8 @@ function fakeBan(){
   const p=el('p','','Motivo: tentativa de usar o tema branco. Essa decisão é definitiva.');
   const b=btn('Recorrer',()=>{
     if(b.dataset.ok)return w.remove();
-    b.dataset.ok='1';h.textContent='É brincadeira! 😄';p.textContent='Sua conta está normal. Só não pede tema branco de novo.';b.textContent='Ufa, voltar';
+    b.dataset.ok='1';h.textContent='É brincadeira! 😄';p.textContent='Sua conta está normal. Quer o tema claro mesmo?';b.textContent='Não, voltar';
+    card.append(btn('Ativar tema claro',()=>{P.theme='light';saveP();applyLook();w.remove();openSettings()},'pri wide'));b.className='b2 sec wide';
   },'pri wide');
   w.setAttribute('role','alertdialog');card.append(h,p,b);w.append(card);document.body.append(w);b.focus();
 }
@@ -2175,14 +2178,14 @@ const PAGES={
   async look(c){
     c.append(el('h1','','Aparência'));
     const th=el('div','themes');
-    for(const [k,n,cor] of [['dark','Cinza','#313338'],['darker','Cinza escuro','#1a1b1e'],['black','Preto','#000000'],['light','Claro','#ebedef'],['custom','Personalizado']]){
+    for(const [k,n,cor] of [['dark','Cinza','#313338'],['darker','Cinza escuro','#1a1b1e'],['black','Preto','#000000'],['custom','Personalizado']]){
       const on=(P.theme||'dark')===k,bt=el('button','tema'+(on?' on':'')),dot=el('i');bt.type='button';bt.setAttribute('aria-pressed',on);
       if(cor)dot.style.background=cor;else dot.innerHTML=ic('pencil');
       bt.append(dot,el('span','',n));bt.onclick=()=>{P.theme=k;saveP();applyLook();openSettings()};th.append(bt);
     }
-    { // pegadinha: o "tema branco" não muda o tema, só mostra um banimento de mentira
-      const bt=el('button','tema'),dot=el('i');bt.type='button';dot.style.background='#ffffff';
-      bt.append(dot,el('span','','Branco'));bt.onclick=fakeBan;th.append(bt);
+    { // pegadinha: primeiro o banimento de mentira, depois a opção de usar o tema claro
+      const on=P.theme==='light',bt=el('button','tema'+(on?' on':'')),dot=el('i');bt.type='button';bt.setAttribute('aria-pressed',on);dot.style.background='#ffffff';
+      bt.append(dot,el('span','','Branco'));bt.onclick=()=>{if(!on)fakeBan()};th.append(bt);
     }
     c.append(sRow('Tema'),th);
     if(P.theme==='custom')c.append(customBox());
