@@ -920,6 +920,16 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
 .nscolors button,.nscolors input{width:34px;height:34px;padding:0;border-radius:8px;border:2px solid #3a3c43;color:var(--mut);cursor:pointer}
 .nscolors button.on{border-color:#fff}
 .nsacts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#csE{display:grid;place-items:center;height:40px;background:var(--inp);color:var(--mut);border:0;border-radius:4px;font-size:22px;cursor:pointer}
+.cspick{margin-top:8px;padding:8px;background:var(--bg1);border-radius:8px}
+.cspick[hidden]{display:none}
+.csgrid{height:220px;overflow-y:auto;margin-top:6px}
+.csgrid h4{margin:8px 4px 4px;font-size:12px;color:var(--mut)}
+.csgrid .eg{display:flex;flex-wrap:wrap}
+.csgrid .em{width:36px;height:36px;padding:0;background:none;border:0;border-radius:6px;font-size:22px;cursor:pointer}
+.csgrid .em:hover{background:var(--hov)}
+#csE img.emoji,.csgrid img.emoji{width:24px;height:24px}
+.bubble img.emoji,.mcs img.emoji,#meSt img.emoji{width:1.2em;height:1.2em;vertical-align:-.2em}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Creepster&family=Fredoka:wght@600&family=UnifrakturMaguntia&family=Permanent+Marker&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -2378,10 +2388,10 @@ const customs={};
 const csText=uid=>{const c=customs[uid];return c&&(!c.exp||c.exp>Date.now())?[c.e,c.t].filter(Boolean).join(' '):''};
 function paintCs(e){
   const t=csText(e.dataset.cs),add=e.dataset.add;
-  e.textContent=t||(add?'+ Adicionar status':'');e.hidden=!t&&!add;e.title=t;
+  e.textContent=t||(add?'+ Adicionar status':'');e.hidden=!t&&!add;e.title=t;tw(e);
 }
 const paintAllCs=()=>{document.querySelectorAll('[data-cs]').forEach(paintCs);if(me)paintMyCs()};
-function paintMyCs(){$('meSt').textContent=csText(me?.uid)||ST[myStatus][0]}
+function paintMyCs(){$('meSt').textContent=csText(me?.uid)||ST[myStatus][0];tw($('meSt'))}
 function watchCs(uid){
   if(uid in customs)return;customs[uid]=null;
   onValue(ref(db,'users/'+uid+'/custom'),s=>{customs[uid]=s.val();paintAllCs()},()=>{delete customs[uid]});
@@ -2390,13 +2400,28 @@ function decoCs(e,uid){e.dataset.cs=uid;watchCs(uid);paintCs(e);return e}
 setInterval(paintAllCs,30000); // some sozinho quando expira
 function customView(){
   const c=csText(me.uid)?customs[me.uid]:{};
-  const d=view('<div class="pad"><h2>Status personalizado</h2><label class="lb" for="mIn">Status</label><div class="csrow"><input id="csE" maxlength="8" placeholder="🙂" aria-label="Emoji"><input id="mIn" maxlength="80" placeholder="O que você está fazendo?" autocomplete="off"></div><div class="csq"></div><label class="lb" for="csX">Limpar depois de</label><select id="csX"><option value="0">Não limpar</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="240">4 horas</option><option value="1440">24 horas</option></select><div class="err"></div></div><div class="foot2"><button class="b2 lnk" id="mClr">Limpar status</button><button class="b2 pri" id="mOk">Salvar</button></div>');
-  const e=d.querySelector('#csE'),t=d.querySelector('#mIn');e.value=c?.e||'';t.value=c?.t||'';
-  for(const x of ['😀','😂','😎','😴','🎮','🎧','📚','🍕','🔥','❤️','🎄','💤']){const b=el('button','',x);b.type='button';b.onclick=()=>e.value=x;d.querySelector('.csq').append(b)}
+  const d=view('<div class="pad"><h2>Status personalizado</h2><label class="lb" for="mIn">Status</label><div class="csrow"><button type="button" id="csE" aria-label="Escolher emoji"></button><input id="mIn" maxlength="80" placeholder="O que você está fazendo?" autocomplete="off"></div><div class="cspick" hidden><input id="csQ" placeholder="Buscar emoji" autocomplete="off"><div class="csgrid"></div></div><label class="lb" for="csX">Limpar depois de</label><select id="csX"><option value="0">Não limpar</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="240">4 horas</option><option value="1440">24 horas</option></select><div class="err"></div></div><div class="foot2"><button class="b2 lnk" id="mClr">Limpar status</button><button class="b2 pri" id="mOk">Salvar</button></div>');
+  const e=d.querySelector('#csE'),t=d.querySelector('#mIn');t.value=c?.t||'';
+  let emo=c?.e||'';
+  const pk=d.querySelector('.cspick'),q=d.querySelector('#csQ'),g=d.querySelector('.csgrid');
+  const face=()=>{if(emo){e.textContent=emo;tw(e)}else e.innerHTML=ic('smile')};face();
+  const fill=()=>{
+    const n=norm(q.value.trim());g.innerHTML='';
+    for(const [cat,list] of EMO){
+      const l=n?list.filter(x=>norm(x[1]+' '+x[2]).includes(n)):list;if(!l.length)continue;
+      g.append(el('h4','',cat));const box=el('div','eg');
+      for(const x of l){const b=el('button','em',x[0]);b.type='button';b.title=x[1]||'';b.dataset.e=x[0];box.append(b)}
+      g.append(box);
+    }
+    if(!g.firstChild)g.append(el('div','uempty','Nenhum emoji encontrado.'));tw(g);
+  };
+  e.onclick=()=>{pk.hidden=!pk.hidden;if(!pk.hidden){fill();q.focus()}};
+  q.oninput=fill;
+  g.onclick=ev=>{const b=ev.target.closest('button[data-e]');if(b){emo=b.dataset.e;face();pk.hidden=true;t.focus()}};
   const save=async v=>{try{await set(ref(db,'users/'+me.uid+'/custom'),v);closeModal()}catch{say(d,'Não foi possível salvar.')}};
   d.querySelector('#mClr').onclick=()=>save(null);
   const go=()=>{
-    const v={t:t.value.trim(),e:e.value.trim()},min=+d.querySelector('#csX').value;
+    const v={t:t.value.trim(),e:emo},min=+d.querySelector('#csX').value;
     if(!v.t&&!v.e)return say(d,'Escreva algo ou escolha um emoji.');
     if(min)v.exp=Date.now()+min*60000;save(v);
   };
