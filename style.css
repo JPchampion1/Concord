@@ -1,7 +1,7 @@
-@font-face{font-family:"gg sans";src:url("ggsans-Normal.woff2") format("woff2");font-weight:400}
-@font-face{font-family:"gg sans";src:url("ggsans-Medium.woff2") format("woff2");font-weight:500}
-@font-face{font-family:"gg sans";src:url("ggsans-Semibold.woff2") format("woff2");font-weight:600}
-@font-face{font-family:"gg sans";src:url("ggsans-Bold.woff2") format("woff2");font-weight:700}
+@font-face{font-family:"gg sans";src:url("fontes/ggsans-Normal.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"gg sans";src:url("fontes/ggsans-Medium.woff2") format("woff2");font-weight:500}
+@font-face{font-family:"gg sans";src:url("fontes/ggsans-Semibold.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"gg sans";src:url("fontes/ggsans-Bold.woff2") format("woff2");font-weight:700}
 :root{--brand:#74cc20;--brand-h:#63ad1b;--bg1:#1e1f22;--bg2:#2b2d31;--bg3:#313338;--hov:#35373c;--txt:#f2f3f5;--mut:#949ba4;--inp:#1e1f22;--err:#f23f42}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden}
