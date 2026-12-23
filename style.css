@@ -1067,3 +1067,8 @@ button>img.emoji+b{margin-left:4px}
 .extemb video{max-height:360px;background:#000}
 .extemb audio{width:100%}
 .extemb img{display:block;max-width:100%;max-height:320px;border-radius:8px;cursor:pointer}
+.linkcard{padding:10px 12px;border-left:4px solid var(--brand);border-radius:4px;background:var(--bg2);overflow-wrap:anywhere}
+.linkcard[hidden]{display:none}
+.lcs{font-size:12px;color:var(--mut)}
+.lct{display:block;margin:4px 0;font-weight:600}
+.lcd{font-size:14px;margin-bottom:8px}
