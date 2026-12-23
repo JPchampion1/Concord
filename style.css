@@ -1073,3 +1073,16 @@ button>img.emoji+b{margin-left:4px}
 .lct{display:block;margin:4px 0;font-weight:600}
 .lcd{font-size:14px;margin-bottom:8px}
 .ch img.emoji,.kh img.emoji,#chtitle img.emoji{width:1.15em;height:1.15em;margin:0 .1em;vertical-align:-.2em;pointer-events:none}
+
+/* digitando */
+#typingBar{position:absolute;left:16px;bottom:calc(100% + 2px);max-width:calc(100% - 32px);display:flex;align-items:center;gap:8px;padding:3px 10px;border-radius:12px;background:var(--bg3);color:var(--mut);font-size:13px;white-space:nowrap;pointer-events:none}
+#typingBar[hidden]{display:none}
+#typingBar>span:last-child{overflow:hidden;text-overflow:ellipsis}
+#typingBar b{color:var(--txt)}
+#typingBar img.emoji{width:1.1em;height:1.1em;vertical-align:-.2em}
+.pontos{display:flex;gap:3px;flex:none}
+.pontos i{width:6px;height:6px;border-radius:50%;background:var(--txt);animation:ponto 1.2s infinite ease-in-out}
+.pontos i:nth-child(2){animation-delay:.15s}
+.pontos i:nth-child(3){animation-delay:.3s}
+@keyframes ponto{0%,60%,100%{transform:translateY(0);opacity:.35}30%{transform:translateY(-4px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.pontos i{animation:none}}
