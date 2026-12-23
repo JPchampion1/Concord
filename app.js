@@ -65,7 +65,8 @@ const ib=(c,n)=>Object.assign(document.createElement('button'),{className:c,inne
 document.querySelectorAll('[data-ic]').forEach(b=>b.innerHTML=ic(b.dataset.ic));
 const colorOf=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return `hsl(${h} 60% 62%)`};
 let photos={};
-const applyPhoto=a=>{const p=photos[a.dataset.uid];a.style.backgroundImage=p?`url("${p}")`:'';a.style.backgroundSize='cover';a.style.backgroundPosition='center';a.style.color=p?'transparent':''};
+const SEM_FOTO='assets/avatar.png'; // a cor de fundo vem do id da conta, então é sempre a mesma
+const applyPhoto=a=>{const p=photos[a.dataset.uid];a.style.backgroundImage=`url("${p||SEM_FOTO}")`;a.style.backgroundSize='cover';a.style.backgroundPosition='center';a.style.color='transparent'};
 const avatar=(name,uid)=>{const a=el('div','av',(name||'?')[0].toUpperCase());a.dataset.uid=uid||name;a.style.background=colorOf(uid||name);applyPhoto(a);return a};
 // reduz a imagem no navegador e devolve base64 (data URL JPEG)
 // editor de imagem: arrastar, zoom e girar. round: true = foto, 'banner' = retângulo, false = emoji
@@ -553,7 +554,7 @@ async function profileView(uid){
     ni.setAttribute('aria-label','Nome de exibição');bi.setAttribute('aria-label','Sobre mim');
     nm.textContent='';nm.append(ni);bo.textContent='';bo.classList.remove('nil');bo.append(bi);
     act.innerHTML='';foot.innerHTML='';hint.textContent='';
-    const preview=url=>{av.style.backgroundImage=url?`url("${url}")`:'';av.style.color=url?'transparent':''};
+    const preview=url=>{av.style.backgroundImage=`url("${url||SEM_FOTO}")`;av.style.color='transparent'};
     const pen=el('button','avpen','✎');pen.type='button';pen.setAttribute('aria-label','Mudar foto');
     pen.onclick=()=>choosePhoto(v=>{photo=v;preview(v)},!!photos[uid]||!!photo);
     d.querySelector('.pav').append(pen);
