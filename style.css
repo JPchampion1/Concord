@@ -1072,3 +1072,4 @@ button>img.emoji+b{margin-left:4px}
 .lcs{font-size:12px;color:var(--mut)}
 .lct{display:block;margin:4px 0;font-weight:600}
 .lcd{font-size:14px;margin-bottom:8px}
+.ch img.emoji,.kh img.emoji,#chtitle img.emoji{width:1.15em;height:1.15em;margin:0 .1em;vertical-align:-.2em;pointer-events:none}
