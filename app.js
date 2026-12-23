@@ -225,11 +225,22 @@ async function ensureUsername(){
   d.querySelector('#mOk').onclick=go;enter(inp,go);
   showModal(d);lockModal=true;d.parentNode.querySelector('.x')?.remove();
 }
+/* tira a tela de carregamento quando o app já desenhou o lugar certo */
+let carregou=false;
+function fimCarregar(){
+  if(carregou)return;carregou=true;
+  const t0=Date.now();
+  (function espera(){
+    const pronto=!me||cur.home||cur.cid||cur.dm;
+    if(!pronto&&Date.now()-t0<4000)return setTimeout(espera,100);
+    setTimeout(()=>{const s=$('splash');if(s){s.classList.add('sumir');setTimeout(()=>s.remove(),300)}},250);
+  })();
+}
 onAuthStateChanged(auth,u=>{
   me=u;
   $('auth').classList.toggle('hidden',!!u);
   $('app').classList.toggle('hidden',!u);
-  if(!u){stopBots();tagStop();['srv','ch','mem','msg','dm','fr','rq'].forEach(stop);friendList={};reqList={};myUser='';cur={sid:null,cid:null};return}
+  if(!u){stopBots();tagStop();['srv','ch','mem','msg','dm','fr','rq'].forEach(stop);friendList={};reqList={};myUser='';cur={sid:null,cid:null};fimCarregar();return}
   const name=u.displayName||u.email.split('@')[0];
   $('meName').textContent=name;
   $('meAv').replaceWith(Object.assign(avatar(name,u.uid),{id:'meAv'}));
@@ -256,8 +267,8 @@ onAuthStateChanged(auth,u=>{
     const padrao=l=>{if(!l[cur.sid]&&!cur.home){const first=Object.keys(l)[0];first?pickServer(first,l[first].name):goHome()}};
     if(voltar){
       const k=voltar;voltar=null;voltando=true;
-      restaurar(k,list).then(ok=>{voltando=false;if(!ok&&me)padrao(srvList)});
-    }else padrao(list);
+      restaurar(k,list).then(ok=>{voltando=false;if(!ok&&me)padrao(srvList);fimCarregar()});
+    }else{padrao(list);fimCarregar()}
   });
   if(inviteParam){const k=inviteParam;inviteParam=null;history.replaceState(null,'',location.pathname);inviteModal(k)}
 });
