@@ -2427,6 +2427,39 @@ document.addEventListener('click',e=>{
   e.preventDefault();e.stopPropagation();
   srvDaImg(i.dataset.img).then(srvCard).catch(()=>srvCard(null));
 },true);
+/* ---------- "Fulano está digitando" ---------- */
+let digPath=null,digUn=null,digQuem={},digMeu=null,digUlt=0;
+const digAqui=()=>!me||cur.home?null:cur.dm?'typingDm/'+cur.dm:cur.sid&&cur.cid?'typing/'+cur.sid+'/'+cur.cid:null;
+function digParar(){if(!digMeu)return;const r=ref(db,digMeu);digMeu=null;digUlt=0;remove(r).catch(()=>{})}
+function digPinta(){
+  const box=$('typingBar');if(!box)return;
+  const nomes=Object.entries(digQuem).filter(([u,v])=>u!==me?.uid&&v&&nowTs()-v.t<7000).map(([,v])=>String(v.n||'Alguém').slice(0,32));
+  const chave=nomes.join('\n');if(box.dataset.k===chave)return;box.dataset.k=chave; // não reinicia a animação à toa
+  box.hidden=!nomes.length;if(!nomes.length)return;
+  const pts=el('span','pontos');pts.append(el('i'),el('i'),el('i'));
+  const txt=el('span');
+  if(nomes.length>3)txt.textContent='Várias pessoas estão digitando';
+  else{
+    nomes.forEach((n,i)=>{if(i)txt.append(i===nomes.length-1?' e ':', ');txt.append(el('b','',n))});
+    txt.append(nomes.length>1?' estão digitando':' está digitando');
+  }
+  box.replaceChildren(pts,txt);tw(txt);
+}
+setInterval(()=>{ // acompanha a troca de canal e apaga avisos vencidos
+  const p=digAqui();
+  if(p!==digPath){
+    digParar();if(digUn)digUn();digUn=null;digPath=p;digQuem={};
+    if(p)digUn=onValue(ref(db,p),s=>{digQuem=s.val()||{};digPinta()},()=>{});
+  }
+  digPinta();
+},500);
+$('msgIn').addEventListener('input',()=>{
+  const p=digAqui();if(!$('msgIn').value.trim()||!p||!canPost())return digParar();
+  if(digMeu===p+'/'+me.uid&&Date.now()-digUlt<3000)return;
+  digMeu=p+'/'+me.uid;digUlt=Date.now();
+  const r=ref(db,digMeu);onDisconnect(r).remove();set(r,{n:myName(),t:serverTimestamp()}).catch(()=>{});
+});
+$('form').addEventListener('submit',digParar);
 const PAL=['#1abc9c','#2ecc71','#3498db','#9b59b6','#e91e63','#f1c40f','#e67e22','#e74c3c','#95a5a6','#607d8b','#11806a','#1f8b4c','#206694','#71368a','#ad1457','#c27c0e','#a84300','#992d22','#979c9f','#546e7a'];
 // seletor de cor próprio (sem a janela genérica do sistema)
 const clamp01=x=>Math.min(1,Math.max(0,x));
