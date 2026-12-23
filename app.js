@@ -227,16 +227,32 @@ async function ensureUsername(){
 }
 /* tira a tela de carregamento quando o app já desenhou o lugar certo */
 let carregou=false;
+/* três notinhas subindo, geradas na hora (sem arquivo de áudio) */
+function somEntrada(){
+  try{
+    const ac=new (window.AudioContext||window.webkitAudioContext)();
+    // o navegador só libera som depois de um clique; sem isso, fica quieto
+    if(ac.state!=='running'){ac.close();return}
+    [523,659,784].forEach((f,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.09;
+      o.frequency.value=f;g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(.12,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.36);
+    });
+    setTimeout(()=>ac.close(),800);
+  }catch{}
+}
 function fimCarregar(){
   if(carregou)return;carregou=true;
   const t0=Date.now();
   (function espera(){
     const pronto=!me||cur.home||cur.cid||cur.dm;
     if(!pronto&&Date.now()-t0<4000)return setTimeout(espera,100);
-    setTimeout(()=>{const s=$('splash');if(s){s.classList.add('sumir');setTimeout(()=>s.remove(),300)}},250);
+    setTimeout(()=>{const s=$('splash');if(s){s.classList.add('sumir');if(me)somEntrada();setTimeout(()=>s.remove(),700)}},Math.max(250,1800-performance.now())); // a abertura dura pelo menos 1,8 s
   })();
 }
 onAuthStateChanged(auth,u=>{
+  if(u&&!me&&carregou)somEntrada(); // entrou pela tela de login
   me=u;
   $('auth').classList.toggle('hidden',!!u);
   $('app').classList.toggle('hidden',!u);
