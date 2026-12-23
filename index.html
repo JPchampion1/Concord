@@ -13,6 +13,20 @@
 </head>
 <body>
 
+<!-- TELA DE CARREGAMENTO (estilo aqui dentro pra aparecer antes do style.css) -->
+<div id="splash" role="status">
+  <style>
+    #splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#1e1f22;color:#f2f3f5;font:600 14px "gg sans","Noto Sans",sans-serif;transition:opacity .25s}
+    #splash.sumir{opacity:0;pointer-events:none}
+    #splash img{width:80px;height:80px;object-fit:contain;animation:pulsar 1.2s ease-in-out infinite}
+    @keyframes pulsar{50%{transform:scale(1.15);opacity:.7}}
+    @media(prefers-reduced-motion:reduce){#splash img{animation:none}}
+  </style>
+  <img src="assets/logo.png" alt="">
+  <div>Carregando…</div>
+</div>
+<script>setTimeout(()=>document.getElementById('splash')?.remove(),10000)</script>
+
 <!-- LOGIN / REGISTRO (sem QR code) -->
 <div id="auth">
   <form class="card" id="authForm">
