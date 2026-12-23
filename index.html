@@ -977,6 +977,9 @@ body[data-theme="light"] .ptlist{border:1px solid #d4d7dc}
   #me{left:8px;width:calc(min(88vw,330px) - 16px);z-index:8;transform:translateX(calc(-100% - 16px));transition:transform .22s ease}
   #app.nav-open #me{transform:none}
 }
+button img.emoji{pointer-events:none}
+.qr img.emoji,#rxPop img.emoji{width:22px;height:22px;vertical-align:middle}
+button>img.emoji+b{margin-left:4px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Creepster&family=Fredoka:wght@600&family=UnifrakturMaguntia&family=Permanent+Marker&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -2096,11 +2099,11 @@ function addMsg(m,quiet){
   const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);ce(tx);bd.append(tx);tw(tx);if(onlyEmoji(m.text.replace(CE,'😀')))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.img)bd.append(picBox(m));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
   row.append(bd);
   if(m.id){
-    const tb=el('div','mt'),rb=ib('','reply');rb.title='Responder';rb.onclick=e=>{e.stopPropagation();setReply(m)};for(const e of [...QR,rxRand(m.id)]){const q=el('button','qr',e);q.type='button';q.title='Reagir com '+e;q.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};tb.append(q)}
+    const tb=el('div','mt'),rb=ib('','reply');rb.title='Responder';rb.onclick=e=>{e.stopPropagation();setReply(m)};for(const e of [...QR,rxRand(m.id)]){const q=el('button','qr',e);q.type='button';q.title='Reagir com '+e;q.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};tb.append(q);tw(q)}
     const ab=ib('','smile');ab.title='Adicionar reação';ab.onclick=ev=>{ev.stopPropagation();rxPicker(ab,m)};tb.append(ab);
     tb.append(rb);
     const rx=el('div','rxs');bd.append(rx);
-    const drawRx=mm=>{rx.innerHTML='';for(const [e,u] of Object.entries(mm.reactions||{})){const n=Object.keys(u||{}).length;if(!n)continue;const b=el('button',u[me.uid]?'on':'');b.type='button';b.append(document.createTextNode(e),el('b','',String(n)));b.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};rx.append(b)}};
+    const drawRx=mm=>{rx.innerHTML='';for(const [e,u] of Object.entries(mm.reactions||{})){const n=Object.keys(u||{}).length;if(!n)continue;const b=el('button',u[me.uid]?'on':'');b.type='button';b.append(document.createTextNode(e),el('b','',String(n)));b.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};rx.append(b)}tw(rx)};
     rxRefresh[m.id]=drawRx;drawRx(m);
     if(m.uid===me.uid||(ownerUid&&ownerUid===me.uid)||(cur.sid&&permIn(cur.sid,me.uid,'manage_messages',lastChs[cur.cid]))){const db_=ib('del','trash');db_.title='Excluir';db_.onclick=e=>{e.stopPropagation();delMsg(m)};tb.append(db_)}
     row.append(tb);
@@ -2251,6 +2254,7 @@ function buildRx(){
   rxPop.innerHTML='<div class="rs"><input type="search" placeholder="Buscar emoji" autocomplete="off"></div><div class="rg"></div>';
   const g=rxPop.querySelector('.rg');
   EMO.forEach(([n,list])=>{const h=el('h5','',n),b=el('div','rb');list.forEach(([e,nm,kw])=>{const x=el('button','',e);x.type='button';x.dataset.e=e;x.dataset.k=norm(nm+' '+kw);b.append(x)});g.append(h,b)});
+  tw(g);
   g.onclick=ev=>{const b=ev.target.closest('button');if(!b||!rxPop.msg)return;toggleRx(rxPop.msg,b.dataset.e);closeRx()};
   rxPop.querySelector('input').oninput=ev=>filterRx(norm(ev.target.value.trim()));
 }
