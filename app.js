@@ -2460,6 +2460,21 @@ $('msgIn').addEventListener('input',()=>{
   const r=ref(db,digMeu);onDisconnect(r).remove();set(r,{n:myName(),t:serverTimestamp()}).catch(()=>{});
 });
 $('form').addEventListener('submit',digParar);
+/* ---------- Conversa presa no final ---------- */
+// links, players e imagens carregam depois e mudam a altura; se a pessoa estava no fim, continua no fim
+{
+  const box=$('msgs');let noFim=true;
+  box.addEventListener('scroll',()=>{noFim=box.scrollHeight-box.scrollTop-box.clientHeight<80},{passive:true});
+  const ro=new ResizeObserver(()=>{if(noFim)box.scrollTop=box.scrollHeight});
+  ro.observe(box);
+  new MutationObserver(ms=>{
+    for(const m of ms){
+      m.removedNodes.forEach(n=>n.nodeType===1&&ro.unobserve(n));
+      m.addedNodes.forEach(n=>n.nodeType===1&&ro.observe(n));
+    }
+    if(!box.querySelector('.m'))noFim=true; // trocou de conversa
+  }).observe(box,{childList:true});
+}
 const PAL=['#1abc9c','#2ecc71','#3498db','#9b59b6','#e91e63','#f1c40f','#e67e22','#e74c3c','#95a5a6','#607d8b','#11806a','#1f8b4c','#206694','#71368a','#ad1457','#c27c0e','#a84300','#992d22','#979c9f','#546e7a'];
 // seletor de cor próprio (sem a janela genérica do sistema)
 const clamp01=x=>Math.min(1,Math.max(0,x));
