@@ -995,6 +995,15 @@ button>img.emoji+b{margin-left:4px}
 .pxcores button.on{border-color:#fff}
 .pxcores .pxi{width:20px;height:20px}
 @media(max-width:700px){#pxpick{left:8px!important;right:8px;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto}.pxcores{flex-wrap:wrap;justify-content:center}.pxcores button{width:36px;height:36px}}
+.tagx h4{margin:18px 0 8px}
+.tagg{display:grid;grid-template-columns:repeat(5,64px);gap:8px}
+.tagg button{height:64px;display:grid;place-items:center;padding:0;background:var(--bg2);border:1px solid #3f4147;border-radius:6px;cursor:pointer}
+.tagg button:hover{border-color:var(--mut)}
+.tagg button.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.tagg .pxi{width:34px;height:34px}
+.tagmais{margin-top:8px;width:352px;max-width:100%;padding:8px;background:none;border:0;color:var(--mut);font-weight:600;cursor:pointer}
+@media(max-width:420px){.tagg{grid-template-columns:repeat(5,1fr)}.tagg button{height:52px}.tagg .pxi{width:28px;height:28px}}
+.sp .blk[hidden],.sp .pv[hidden],.sp .blk>h4[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Creepster&family=Fredoka:wght@600&family=UnifrakturMaguntia&family=Permanent+Marker&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -2418,28 +2427,6 @@ function tagIco(e){
   return i;
 }
 function tagSym(e){const x=el('span','');x.append(tagIco(e));return x}
-function tagEmojiPicker(onPick,atual){
-  document.getElementById('pxpick')?.remove();
-  const box=el('div',''),q=document.createElement('input'),body=el('div','pxbody'),g=el('div','pxgrid'),cores=el('div','pxcores');
-  box.id='pxpick';q.placeholder='Buscar símbolo';q.autocomplete='off';q.setAttribute('aria-label',q.placeholder);
-  body.append(el('h4','','Símbolos'),g);box.append(q,body,cores);
-  let cor=pxKey(atual).split(':')[1]||'';
-  const fora=e=>{if(!box.contains(e.target))close()},esc=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
-  const close=()=>{box.remove();document.removeEventListener('pointerdown',fora,true);document.removeEventListener('keydown',esc,true)};
-  const draw=()=>{
-    const busca=norm(q.value.trim());g.replaceChildren();
-    for(const [k,[n]] of Object.entries(PX)){if(busca&&!norm(n).includes(busca))continue;const v=cor?k+':'+cor:k,b=el('button','');b.type='button';b.title=n;b.setAttribute('aria-label',n);b.append(tagIco(v));b.onclick=()=>{close();onPick(v)};g.append(b)}
-    if(!g.firstChild)g.append(el('small','','Nenhum símbolo encontrado.'));
-    cores.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===cor));
-  };
-  for(const c of PXC){const b=el('button','');b.type='button';b.dataset.c=c;b.title=c?'#'+c:'Cores originais';b.setAttribute('aria-label',b.title);if(c)b.style.background='#'+c;else b.append(tagIco('px1'));b.onclick=()=>{cor=c;draw()};cores.append(b)}
-  q.oninput=draw;draw();document.body.append(box);
-  const r=document.querySelector('.tgbtn')?.getBoundingClientRect();
-  if(r){box.style.left=Math.max(8,Math.min(r.left,innerWidth-box.offsetWidth-8))+'px';box.style.top=Math.max(8,Math.min(r.bottom+8,innerHeight-box.offsetHeight-8))+'px'}
-  document.addEventListener('pointerdown',fora,true);document.addEventListener('keydown',esc,true);
-  if(matchMedia('(pointer:fine)').matches)q.focus();
-}
-
 /* ---------- Membros ---------- */
 const peerCache={};
 function peerPanel(box,uid,fallback){
@@ -3107,7 +3094,7 @@ function openServerSettings(sid,tab,sel,sub){
   const m=srvMeta[sid];if(!m)return;
   const own=m.owner===me.uid,ms=own||permIn(sid,me.uid,'manage_server'),mr=permIn(sid,me.uid,'manage_roles');
   if(!ms&&!mr)return;
-  const tabs=[...(ms?[['perfil','Perfil do servidor'],['convites','Convites'],['bots','Bots'],['emojis','Emojis']]:[]),...(mr?[['cargos','Cargos']]:[])];
+  const tabs=[...(ms?[['perfil','Perfil do servidor'],['tag','Tag do servidor'],['convites','Convites'],['bots','Bots'],['emojis','Emojis']]:[]),...(mr?[['cargos','Cargos']]:[])];
   if(!tabs.some(t=>t[0]===tab))tab=tabs[0][0];
   S.classList.remove('hidden');S.innerHTML='';
   const nav=el('nav'),sec=el('section'),c=el('div','sc wide'),x=ib('sx','x');x.setAttribute('aria-label','Fechar');x.onclick=closeSettings;
@@ -3119,7 +3106,7 @@ function openServerSettings(sid,tab,sel,sub){
   else if(tab==='bots')srvBots(c,sid);
   else if(tab==='emojis')srvEmojis(c,sid);
   else if(tab==='cargos')srvRoles(c,sid,sel,sub);
-  else srvProfile(c,sid);
+  else srvProfile(c,sid,tab);
 }
 /* ---------- Emojis personalizados ---------- */
 const CE=/<:([a-z0-9_]{2,20}):([-\w]{15,25})>/g;
@@ -3443,7 +3430,7 @@ async function delServer(sid){
   try{await update(ref(db),{['servers/'+sid]:null,['channels/'+sid]:null,['userServers/'+me.uid+'/'+sid]:null});closeSettings()}
   catch{toast('Não foi possível excluir o servidor.')}
 }
-function srvProfile(c,sid){
+function srvProfile(c,sid,aba){
   const m=srvMeta[sid];
   const saved={name:m.name,icon:m.icon||null,banner:m.banner||0,traits:(Array.isArray(m.traits)?m.traits:[]).filter(Boolean).slice(0,5).map(t=>({e:t.e||'😊',t:t.t||''})),tag:{t:(m.tag&&m.tag.t)||'',e:pxKey(m.tag&&m.tag.e)}};
   while(saved.traits.length<5)saved.traits.push({e:'😊',t:''});
@@ -3454,7 +3441,7 @@ function srvProfile(c,sid){
     <div class="blk"><h4>Ícone</h4><div class="sub" style="margin-bottom:12px">Recomendamos uma imagem de, pelo menos, 512x512.</div><div class="btns"></div></div>
     <div class="blk"><h4>Faixa</h4><div class="bnr"></div></div>
     <div class="blk"><h4>Características</h4><div class="sub" style="margin-bottom:12px">Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</div><div class="trs"></div></div>
-    <div class="blk"><h4>Tag do servidor</h4><div class="sub" style="margin-bottom:12px">Até 4 letras ou números e um emoji. Deixe o texto vazio para não ter tag.</div><div class="tgrow"></div><div class="btns" style="margin-top:12px"></div></div>`;
+    <div class="blk"><h4>Tag do servidor</h4><div class="sub" style="margin-bottom:12px">Escolha um nome de até 4 letras ou números, uma insígnia e uma cor. Deixe o nome vazio para não ter tag.</div><div class="tgrow"></div><div class="btns" style="margin-top:12px"></div></div>`;
   const bar=el('div','sbar'),dirty=()=>bar.classList.toggle('on',iconFile!==null||JSON.stringify(d)!==JSON.stringify(saved));
   const pvDraw=()=>{
     const mem=Object.keys((srvMeta[sid]||{}).members||{}),on=mem.filter(u=>stOf(pres[u])!=='offline').length;
@@ -3481,16 +3468,26 @@ function srvProfile(c,sid){
     e.className='te';e.maxLength=4;e.value=t.e;x.className='tt';x.maxLength=24;x.value=t.t;x.placeholder='Característica '+(i+1);
     e.oninput=()=>{t.e=e.value||'😊';pvDraw();dirty()};x.oninput=()=>{t.t=x.value;pvDraw();dirty()};r.append(e,x);trs.append(r);
   });
-  const tg=left.querySelector('.tgrow'),eb=el('button','tgbtn'),ti=document.createElement('input');
-  eb.type='button';eb.title='Escolher símbolo';ti.maxLength=4;ti.value=d.tag.t;ti.placeholder='TAG';
-  const paintE=()=>{eb.replaceChildren(tagIco(d.tag.e))};
-  eb.onclick=()=>tagEmojiPicker(e=>{d.tag.e=e;paintE();paintT();dirty()},d.tag.e);
+  const tg=left.querySelector('.tgrow'),ti=document.createElement('input');
+  ti.maxLength=4;ti.value=d.tag.t;ti.placeholder='TAG';
   ti.oninput=()=>{ti.value=d.tag.t=ti.value.replace(/[^\p{L}\p{N}]/gu,'').slice(0,4);paintT();dirty()};
   const field=(t,n)=>{const f=el('div','tgf',t);f.append(n);return f};
   const pn=el('div','tgpv'),pt=el('span','stag');pn.append(el('span','',myName()),pt);
   const paintT=()=>{pt.innerHTML='';if(d.tag.t){pt.append(tagSym(d.tag.e),el('span','',d.tag.t))}};
   ti.setAttribute('aria-label','Texto da tag');
-  tg.append(field('SÍMBOLO',eb),field('TEXTO',ti),field('PRÉVIA',pn));paintE();paintT();
+  const pick=el('div','tagx'),ins=el('div','tagg'),cores=el('div','tagg'),mais=el('button','tagmais','Mostrar todas as insígnias');mais.type='button';
+  let todas=false;
+  const quadro=(v,nome,on,f)=>{const b=el('button',on?'on':'');b.type='button';b.title=nome;b.setAttribute('aria-label',nome);b.setAttribute('aria-pressed',on);b.append(tagIco(v));b.onclick=f;return b};
+  const paintE=()=>{
+    const [atual,cor='']=pxKey(d.tag.e).split(':'),escolhe=v=>{d.tag.e=v;paintE();paintT();dirty()};
+    let keys=Object.keys(PX);if(!todas){const i=keys.indexOf(atual);keys=keys.slice(0,10);if(i>=10)keys[9]=atual}
+    ins.replaceChildren(...keys.map(k=>{const v=cor?k+':'+cor:k;return quadro(v,PX[k][0],k===atual,()=>escolhe(v))}));
+    // as cores são mostradas com a espada
+    cores.replaceChildren(...PXC.map(c=>quadro(c?'px2:'+c:'px2',c?'Cor #'+c:'Cores originais',c===cor,()=>escolhe(c?atual+':'+c:atual))));
+  };
+  mais.onclick=()=>{todas=!todas;mais.textContent=todas?'Mostrar menos':'Mostrar todas as insígnias';paintE()};
+  pick.append(el('h4','','Escolha uma insígnia'),ins,mais,el('h4','','Escolha cor'),cores);
+  tg.append(field('NOME',ti),field('PRÉVIA',pn));tg.after(pick);paintE();paintT();
   tg.nextElementSibling.append(btn('Usar tag no meu nome',()=>{
     if(!saved.tag.t||JSON.stringify(d.tag)!==JSON.stringify(saved.tag))return toast('Salve a tag primeiro.');
     wearTag(sid).then(()=>toast('Tag aplicada.')).catch(()=>toast('Não foi possível aplicar a tag.'));
@@ -3506,13 +3503,21 @@ function srvProfile(c,sid){
       }
       const traits=d.traits.filter(t=>t.t.trim()).map(t=>({e:(t.e||'😊').slice(0,4),t:t.t.trim().slice(0,24)}));
       await update(ref(db,'servers/'+sid),{name:name.slice(0,32),icon:icon||null,banner:d.banner,traits:traits.length?traits:null,tag:d.tag.t?{t:d.tag.t,e:d.tag.e}:null});
-      toast('Alterações salvas.');openServerSettings(sid,'perfil');
+      toast('Alterações salvas.');openServerSettings(sid,aba);
     }catch(e){console.error('[srvProfile] erro ao salvar:',e);
       const perm=e&&(e.code==='PERMISSION_DENIED'||/permission[_ ]denied/i.test(e.message||''));
       toast(perm?'Sem permissão no banco de dados. Publique as regras novas no Firebase.':'Não foi possível salvar: '+((e&&e.message)||e));sv.disabled=false}
   },'pri');
-  bar.append(el('span','','Cuidado — você tem alterações não salvas!'),btn('Redefinir',()=>openServerSettings(sid,'perfil'),'lnk'),sv);
+  bar.append(el('span','','Cuidado — você tem alterações não salvas!'),btn('Redefinir',()=>openServerSettings(sid,aba),'lnk'),sv);
   wrap.append(left,pv);c.append(wrap,bar);pvDraw();
+  // as duas abas usam o mesmo formulário: cada uma mostra só a sua parte
+  const blocos=[...left.querySelectorAll('.blk')],blocoTag=tg.closest('.blk');
+  blocos.forEach(b=>b.hidden=(b===blocoTag)!==(aba==='tag'));
+  if(aba==='tag'){
+    pv.hidden=true;left.querySelector('h2').textContent='Tag do servidor';
+    left.querySelector('.sub').textContent='Crie uma tag que os membros podem exibir ao lado do nome.';
+    blocoTag.querySelector('h4').hidden=true;
+  }
   if(d.icon&&!imgCache[d.icon])loadImg(d.icon).then(pvDraw).catch(()=>{});
 }
 
