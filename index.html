@@ -1042,6 +1042,9 @@ button>img.emoji+b{margin-left:4px}
 .qslist button small{color:var(--mut);max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qsvazio,.qstip{display:block;color:var(--mut);padding:4px 8px}
 @media(max-width:700px){#qs{padding:8px}#qs>div{max-height:85dvh;padding:12px}#qs input{font-size:16px}.qslist button{min-height:44px}}
+#main.nochan>:not(#top):not(#msgs):not(#callbar){display:none!important}
+.nochanmsg{margin:auto;max-width:400px;padding:24px;text-align:center;color:var(--mut)}
+.nochanmsg h2{font-size:20px;margin:0 0 8px}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Creepster&family=Fredoka:wght@600&family=UnifrakturMaguntia&family=Permanent+Marker&family=Lobster&family=Orbitron:wght@600&family=Pacifico&family=Press+Start+2P&display=swap">
 </head>
@@ -1905,7 +1908,7 @@ function goHome(){
   $('sTitle').textContent='Mensagens diretas';$('invite').classList.add('hidden');$('srvSet').classList.add('hidden');$('srvLeave').classList.add('hidden');
   $('chtitle').innerHTML='';$('members').innerHTML='';$('members').classList.remove('peer');
   $('msgs').innerHTML='';$('msgIn').disabled=true;$('msgIn').placeholder='Selecione uma conversa';
-  $('main').classList.add('friends');drawFriends();
+  $('main').classList.remove('nochan');$('main').classList.add('friends');drawFriends();
   un.dm=onValue(ref(db,'userDms/'+me.uid),s=>drawDms(s.val()||{}));
 }
 let frTab='online',dmBusca='';
@@ -2036,7 +2039,7 @@ function drawFriends(){
   }
 }
 function pickDm(id,d){
-  stop('msg');stop('mem');cur.dm=id;$('main').classList.remove('friends');visit('d:'+id);
+  stop('msg');stop('mem');cur.dm=id;$('main').classList.remove('friends','nochan');visit('d:'+id);
   document.querySelector('.ch.amg')?.classList.remove('on');
   document.querySelectorAll('.ch.dm').forEach(b=>b.classList.toggle('on',b.dataset.id===id));
   un.mem=onValue(ref(db,'dms/'+id+'/members'),s=>{members=s.val()||{};drawMembers()});
@@ -2076,18 +2079,31 @@ function pickServer(sid,name,cid){$('main').classList.remove('friends');
   if(cur.sid===sid&&un.ch){if(cid&&lastChs[cid])pickChannel(cid,lastChs[cid].name);return}
   pendCh=cid||null;
   stop('ch');stop('mem');stop('msg');stop('dm');cur={sid,cid:null};lastChs={};
+  $('main').classList.remove('nochan');$('msgs').innerHTML='';$('chtitle').innerHTML='';msgList=[];
   $('sTitle').textContent=name;$('invite').classList.remove('hidden');srvHead();
   document.querySelectorAll('.sv').forEach(b=>b.classList.toggle('on',b.title===name));
   un.ch=onValue(ref(db,'channels/'+sid),s=>{
     const chs=s.val()||{};drawChannels(chs);
-    const ok=id=>chs[id]&&(permIn(sid,me.uid,'view',chs[id])||permIn(sid,me.uid,'manage_channels'));
-    if(pendCh){const k=pendCh;pendCh=null;if(ok(k))return pickChannel(k,chs[k].name)}
-    if(!ok(cur.cid)){const f=Object.entries(chs).sort(byPos).find(([id])=>ok(id));if(f)pickChannel(f[0],f[1].name)}
+    cur.loaded=true;
+    if(pendCh){const k=pendCh;pendCh=null;if(canSee(k))return pickChannel(k,chs[k].name)}
+    fixChan();
   });
   un.mem=onValue(ref(db,'servers/'+sid+'/members'),s=>{members=s.val()||{};drawMembers()});
 }
 
 /* ---------- Canais ---------- */
+const canSee=id=>!!lastChs[id]&&(permIn(cur.sid,me.uid,'view',lastChs[id])||permIn(cur.sid,me.uid,'manage_channels'));
+// canal apagado ou sem acesso: vai pra outro; se não sobrar nenhum, limpa a tela
+function fixChan(){
+  if(!cur.sid||cur.home||!cur.loaded||canSee(cur.cid))return;
+  const f=Object.entries(lastChs).sort(byPos).find(([id])=>canSee(id));
+  if(f)return pickChannel(f[0],f[1].name);
+  stop('msg');cur.cid=null;last=null;msgList=[];clearReply();clearPend();
+  $('chtitle').innerHTML='';$('main').classList.add('nochan');
+  const e=el('div','nochanmsg');
+  e.append(el('h2','','Sem canais de texto'),el('p','','Você se vê em um lugar estranho. Você não tem acesso a nenhum canal de texto, ou não há nenhum neste servidor.'));
+  $('msgs').replaceChildren(e);paintCall();
+}
 function drawChannels(chs){
   lastChs=chs||{};const box=$('chans'),sid=cur.sid;box.innerHTML='';
   const ti=$('chtitle').querySelector('i');if(ti&&!cur.dm&&lastChs[cur.cid])ti.replaceWith(chIc(lastChs[cur.cid]));
@@ -2108,7 +2124,7 @@ function drawChannels(chs){
     if(!colCats.has(k)){const g=el('div','kg');g.dataset.cat=k;ids.forEach(id=>g.append(row(id)));box.append(g)}
   }
 }
-function pickChannel(cid,name){$('main').classList.remove('friends');visit('c:'+cur.sid+':'+cid);
+function pickChannel(cid,name){$('main').classList.remove('friends','nochan');visit('c:'+cur.sid+':'+cid);
   stop('msg');cur.cid=cid;last=null;msgList=[];clearReply();clearPend();loadOwner();
   document.querySelectorAll('.ch').forEach(b=>b.classList.toggle('on',b.dataset.cid===cid));
   const t=$('chtitle');t.innerHTML='';t.append(chIc(lastChs[cid]),document.createTextNode(name));
@@ -3118,7 +3134,7 @@ function syncSlowFree(){
   const want=permIn(sid,me.uid,'ignore_slow');
   if(!!mem.slowFree!==want)update(ref(db,'servers/'+sid+'/members/'+me.uid),{slowFree:want||null}).catch(()=>{});
 }
-function refreshChans(){if(cur.sid&&!cur.home){drawChannels(lastChs);slowUI();syncSlowFree()}}
+function refreshChans(){if(cur.sid&&!cur.home){drawChannels(lastChs);fixChan();slowUI();syncSlowFree()}}
 
 /* ---------- Arrastar canais e categorias (mouse e toque) ---------- */
 const chansEl=$('chans');
