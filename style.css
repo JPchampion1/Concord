@@ -1042,3 +1042,10 @@ button>img.emoji+b{margin-left:4px}
 .stkgrid button{aspect-ratio:1;padding:6px;border:0;border-radius:8px;background:transparent;cursor:pointer}
 .stkgrid button:hover{background:var(--hov)}
 .stkgrid img{width:100%;height:100%;object-fit:contain}
+
+/* cartão do servidor e privacidade */
+.srvcard{text-align:center}
+.sci{width:72px;height:72px;margin:8px auto;border-radius:22px;overflow:hidden;display:grid;place-items:center;background:var(--bg1);font-size:28px;font-weight:600}
+.sci img{width:100%;height:100%;object-fit:cover}
+.pubrow{display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer}
+.m .cemo,.m .stk{cursor:pointer}
