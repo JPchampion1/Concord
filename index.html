@@ -17,12 +17,20 @@
 <div id="splash" role="status">
   <style>
     #splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#1e1f22;color:#f2f3f5;font:600 14px "gg sans","Noto Sans",sans-serif;transition:opacity .25s}
-    #splash.sumir{opacity:0;pointer-events:none}
-    #splash img{width:80px;height:80px;object-fit:contain;animation:pulsar 1.2s ease-in-out infinite}
-    @keyframes pulsar{50%{transform:scale(1.15);opacity:.7}}
-    @media(prefers-reduced-motion:reduce){#splash img{animation:none}}
+    #splash img{width:80px;height:80px;object-fit:contain;animation:entrar .7s cubic-bezier(.2,1.6,.4,1) both,pulsar 1.6s ease-in-out .9s infinite}
+    #splash b{font-size:34px;color:#74cc20;animation:subir .5s ease-out .45s both}
+    #splash div{animation:subir .5s ease-out .8s both;color:#949ba4}
+    @keyframes entrar{from{transform:scale(0) rotate(-180deg);opacity:0}}
+    @keyframes subir{from{transform:translateY(14px);opacity:0}}
+    @keyframes pulsar{50%{transform:scale(1.08)}}
+    #splash.sumir{opacity:0;pointer-events:none;transition:opacity .35s .3s}
+    #splash.sumir img{animation:sairzoom .65s ease-in forwards}
+    #splash.sumir div,#splash.sumir b{opacity:0}
+    @keyframes sairzoom{35%{transform:scale(.8) rotate(-12deg)}100%{transform:scale(7) rotate(8deg);opacity:0}}
+    @media(prefers-reduced-motion:reduce){#splash *{animation:none!important}}
   </style>
-  <img src="assets/logo.png" alt="">
+  <img src="assets/favicon.png?v=3" alt="">
+  <b>Concord</b>
   <div>Carregando…</div>
 </div>
 <script>setTimeout(()=>document.getElementById('splash')?.remove(),10000)</script>
