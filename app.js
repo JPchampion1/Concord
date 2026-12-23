@@ -237,6 +237,7 @@ onAuthStateChanged(auth,u=>{
   update(ref(db,'users/'+u.uid),{name,createdAt:Date.parse(u.metadata.creationTime)||Date.now()}).catch(()=>{});
   if(!regBusy)ensureUsername();
   startBots();
+  voltar=P.last?.[u.uid]||null;voltando=false;
   stop('fr');un.fr=onValue(ref(db,'friends/'+u.uid),s=>{friendList=s.val()||{};if(cur.home)drawDms()});
   stop('rq');un.rq=onValue(ref(db,'friendRequests/'+u.uid),s=>{reqList=s.val()||{};document.body.dataset.req=Object.keys(reqList).length;if(cur.home)drawDms()});
   // presença
@@ -251,7 +252,12 @@ onAuthStateChanged(auth,u=>{
   stop('srv');
   un.srv=onValue(ref(db,'userServers/'+u.uid),s=>{
     const list=s.val()||{};srvList=list;syncSrv(list);drawServers(list);
-    if(!list[cur.sid]&&!cur.home){const first=Object.keys(list)[0];first?pickServer(first,list[first].name):goHome()}
+    if(voltando)return;
+    const padrao=l=>{if(!l[cur.sid]&&!cur.home){const first=Object.keys(l)[0];first?pickServer(first,l[first].name):goHome()}};
+    if(voltar){
+      const k=voltar;voltar=null;voltando=true;
+      restaurar(k,list).then(ok=>{voltando=false;if(!ok&&me)padrao(srvList)});
+    }else padrao(list);
   });
   if(inviteParam){const k=inviteParam;inviteParam=null;history.replaceState(null,'',location.pathname);inviteModal(k)}
 });
@@ -786,7 +792,7 @@ async function joinServer(sid,inv={}){
 $('invite').onclick=inviteView;
 /* ---------- Mensagens diretas ---------- */
 function goHome(){
-  ['ch','mem','msg','dm'].forEach(stop);cur={sid:null,cid:null,dm:null,home:true};members={};
+  ['ch','mem','msg','dm'].forEach(stop);cur={sid:null,cid:null,dm:null,home:true};members={};lembrar('home');
   document.querySelectorAll('.sv').forEach(b=>b.classList.toggle('on',b.id==='homeBtn'));
   $('sTitle').textContent='Mensagens diretas';$('invite').classList.add('hidden');$('srvSet').classList.add('hidden');$('srvLeave').classList.add('hidden');
   $('chtitle').innerHTML='';$('members').innerHTML='';$('members').classList.remove('peer');
@@ -819,7 +825,29 @@ function drawDms(list){
   if(onFriends())drawFriends();
 }
 /* ---------- Pesquisa rápida: canais, conversas, pessoas e servidores ---------- */
-function visit(key){ // guarda os últimos lugares abertos neste navegador
+/* volta pro último lugar aberto (por conta, neste navegador) */
+let voltar=null,voltando=false;
+function lembrar(key){if(!me)return;P.last={...P.last,[me.uid]:key};saveP()}
+async function restaurar(key,list){
+  const [tipo,a,b]=key.split(':'),uid=me.uid;
+  const livre=()=>me&&me.uid===uid&&!cur.sid&&!cur.home; // não atropela se a pessoa já clicou em algo
+  try{
+    if(tipo==='home'){goHome();return true}
+    if(tipo==='d'){
+      const d=(await get(ref(db,'userDms/'+uid+'/'+a))).val();
+      if(!livre())return true;
+      if(d){openDmView(a,d);return true}
+    }
+    if(tipo==='c'&&list[a]){
+      const m=(await get(ref(db,'servers/'+a))).val();
+      if(!livre())return true;
+      if(m){srvMeta[a]=srvMeta[a]||m;pickServer(a,m.name,b);return true}
+    }
+  }catch(e){console.warn('não deu pra voltar ao último lugar',e)}
+  return false;
+}
+function visit(key){
+  lembrar(key); // guarda os últimos lugares abertos neste navegador
   P.recent=[key,...(P.recent||[]).filter(k=>k!==key)].slice(0,6);saveP();
 }
 async function quickSearch(){
