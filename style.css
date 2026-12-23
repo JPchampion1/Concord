@@ -1044,8 +1044,19 @@ button>img.emoji+b{margin-left:4px}
 .stkgrid img{width:100%;height:100%;object-fit:contain}
 
 /* cartão do servidor e privacidade */
-.srvcard{text-align:center}
-.sci{width:72px;height:72px;margin:8px auto;border-radius:22px;overflow:hidden;display:grid;place-items:center;background:var(--bg1);font-size:28px;font-weight:600}
+.srvcard{display:grid;justify-items:center;gap:12px}
+.scard{width:264px;max-width:100%;overflow:hidden;border:1px solid #2e2f34;border-radius:16px;background:#17181b;color:#f2f3f5;text-align:left}
+.sfaixa{height:120px;background:radial-gradient(ellipse at 50% 100%,#4a4b4e,#000 75%)}
+.scorpo{padding:0 16px 20px}
+.sci{position:relative;width:70px;height:70px;margin-top:-36px;border:3px solid #17181b;border-radius:18px;overflow:hidden;display:grid;place-items:center;background:#000;font-size:22px;font-weight:700}
 .sci img{width:100%;height:100%;object-fit:cover}
-.pubrow{display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer}
+.scorpo h3{margin:14px 0 6px;font-size:20px;overflow-wrap:anywhere}
+.scorpo p{margin:0;font-size:14px;color:#949ba4}
+.privrow{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.privtxt{flex:1;min-width:200px}
+.privtopo{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;font-weight:600;cursor:pointer}
+.privrow input.chave{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:24px;margin:0;padding:0;border:0;border-radius:12px;background:#4e5058;position:relative;cursor:pointer;transition:background .2s}
+.privrow input.chave::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.privrow input.chave:checked{background:var(--brand)}
+.privrow input.chave:checked::after{transform:translateX(24px)}
 .m .cemo,.m .stk{cursor:pointer}
