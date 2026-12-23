@@ -2319,19 +2319,25 @@ async function srvDaImg(id){
   if(meu)return meu[0];
   return (await get(ref(db,'imgSrv/'+id))).val();
 }
+// m = null mostra o cartão de servidor privado
+function cartaoSrv(sid,m){
+  const c=el('div','scard'),ico=el('div','sci','?');
+  let titulo='Servidor privado',texto='O servidor limitou quem pode ver este Perfil.';
+  if(m){
+    const n=Object.keys(m.members||{}).length;
+    titulo=m.name;texto=n+(n===1?' membro':' membros')+(m.members?.[me.uid]?' · você está nele':'');
+    ico.textContent=(m.name||'?').slice(0,2);
+    if(m.icon)loadImg(m.icon).then(v=>{if(v){const i=new Image();i.src=v;i.alt='';ico.replaceChildren(i)}}).catch(()=>{});
+  }
+  const corpo=el('div','scorpo');corpo.append(ico,el('h3','',titulo),el('p','',texto));
+  c.append(el('div','sfaixa'),corpo);return c;
+}
 async function srvCard(sid){
   let m=null;try{if(sid)m=(await get(ref(db,'servers/'+sid))).val()}catch{}
   const dentro=!!(m&&m.members&&m.members[me.uid]),ver=m&&(dentro||m.public===true);
-  const d=view('<div class="pad srvcard"><div class="sci">?</div><h2></h2><p></p></div>');
-  const box=d.querySelector('.srvcard'),ico=d.querySelector('.sci'),h=d.querySelector('h2'),p=d.querySelector('p');
-  if(!ver){h.textContent=m?'Servidor privado':'Servidor desconhecido';p.textContent=m?'O dono deste servidor não deixa mostrar informações sobre ele.':'Não foi possível descobrir de qual servidor é.'}
-  else{
-    const n=Object.keys(m.members||{}).length;
-    h.textContent=m.name;p.textContent=n+(n===1?' membro':' membros')+(dentro?' · você está nele':'');
-    ico.textContent=(m.name||'?').slice(0,2);
-    if(m.icon)loadImg(m.icon).then(v=>{if(v){const i=new Image();i.src=v;i.alt='';ico.replaceChildren(i)}}).catch(()=>{});
-    if(dentro)box.append(btn('Ir para o servidor',()=>{closeModal();pickServer(sid,m.name)},'b2 pri'));
-  }
+  const d=view('<div class="pad srvcard"></div>'),box=d.querySelector('.srvcard');
+  box.append(cartaoSrv(sid,ver?m:null));
+  if(dentro)box.append(btn('Ir para o servidor',()=>{closeModal();pickServer(sid,m.name)},'b2 pri'));
   showModal(d);
 }
 document.addEventListener('click',e=>{
@@ -2620,14 +2626,17 @@ function srvProfile(c,sid,aba){
     <div class="blk"><h4>Características</h4><div class="sub" style="margin-bottom:12px">Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</div><div class="trs"></div></div>
     <div class="blk"><h4>Tag do servidor</h4><div class="sub" style="margin-bottom:12px">Escolha um nome de até 4 letras ou números, uma insígnia e uma cor. Deixe o nome vazio para não ter tag.</div><div class="tgrow"></div><div class="btns" style="margin-top:12px"></div></div>`;
   if(aba!=='tag'){
-    const blk=el('div','blk'),lb=el('label','pubrow'),ck=document.createElement('input');
-    ck.type='checkbox';ck.checked=m.public===true;
-    lb.append(ck,el('span','','Servidor público'));
-    blk.append(el('h4','','Privacidade'),el('div','sub','Público: quem clicar num emoji, figurinha ou tag daqui vê o servidor. Privado: aparece só que ele é privado.'),lb);
-    left.append(blk);
+    const blk=el('div','blk privrow'),txt=el('div','privtxt'),topo=el('label','privtopo'),ck=document.createElement('input');
+    ck.type='checkbox';ck.className='chave';ck.setAttribute('role','switch');ck.checked=m.public!==true;
+    topo.append(el('span','','Perfil privado'),ck);
+    txt.append(topo,el('div','sub','Quando ativado, apenas membros do servidor podem ver o conteúdo do perfil. Não-membros não poderão ver esse conteúdo a menos que tenham um convite.'));
+    const prev=el('div');
+    const pinta=()=>prev.replaceChildren(cartaoSrv(sid,ck.checked?null:srvMeta[sid]));
+    pinta();blk.append(txt,prev);left.append(blk);
     ck.onchange=async()=>{
-      try{await set(ref(db,'servers/'+sid+'/public'),ck.checked);toast(ck.checked?'Servidor agora é público.':'Servidor agora é privado.')}
-      catch{ck.checked=!ck.checked;toast('Não foi possível mudar a privacidade.')}
+      pinta();
+      try{await set(ref(db,'servers/'+sid+'/public'),!ck.checked)}
+      catch{ck.checked=!ck.checked;pinta();toast('Não foi possível mudar a privacidade.')}
     };
   }
   const bar=el('div','sbar'),dirty=()=>bar.classList.toggle('on',iconFile!==null||JSON.stringify(d)!==JSON.stringify(saved));
