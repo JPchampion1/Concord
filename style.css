@@ -150,7 +150,7 @@ button{cursor:pointer;border:0}
 .ivl .urow .b2:disabled{opacity:.6;cursor:default}
 .ivl .urow small{color:var(--mut);flex:none}
 /* ---------- MENSAGENS DIRETAS ---------- */
-.sv.home,.sv.home:hover,.sv.home.on{background:url(logo.png) center/cover}
+.sv.home,.sv.home:hover,.sv.home.on{background:url(assets/logo.png) center/cover}
 .sv.home{opacity:.85}
 .sv.home:hover,.sv.home.on{opacity:1}
 .find{width:100%;height:28px;margin-bottom:12px;padding:0 8px;border-radius:4px;background:var(--bg1);color:var(--mut);font-size:13px;text-align:left}
