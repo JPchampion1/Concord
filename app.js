@@ -311,7 +311,7 @@ function syncSrv(list){
   for(const id of Object.keys(srvUn))if(!list[id]){srvUn[id]();delete srvUn[id];delete srvMeta[id];delete chMeta[id]}
   for(const id of Object.keys(list))if(!srvUn[id]){const a=onValue(ref(db,'servers/'+id),sn=>{
     if(!sn.exists()){remove(ref(db,'userServers/'+me.uid+'/'+id)).catch(()=>{});return} // servidor excluído
-    srvMeta[id]=sn.val();staffSync(id);accSync(id);drawServers(srvList);if(cur.sid===id){srvHead();refreshChans()}
+    srvMeta[id]=sn.val();indexaImgs(id);staffSync(id);accSync(id);drawServers(srvList);if(cur.sid===id){srvHead();refreshChans()}
   });
     const b=onValue(ref(db,'channels/'+id),c=>{chMeta[id]=c.val()||{};accSync(id)},()=>{});
     srvUn[id]=()=>{a();b()};
@@ -1459,10 +1459,11 @@ const tagWatch=(path,cb)=>tagUn.push(onValue(ref(db,path),s=>{cb(s.val());paintT
 function tagStop(){tagUn.forEach(f=>f());tagUn=[];userTag={};srvTag={};tagMem={}}
 function fillTag(n){
   const uid=n.dataset.tagUid,sid=userTag[uid],g=sid&&srvTag[sid];
-  n.innerHTML='';n.title='';
+  n.innerHTML='';n.title='';n.onclick=null;n.style.cursor='';
   if(!g||!g.t||!tagMem[sid+'/'+uid])return;
   n.append(tagSym(g.e),el('span','',String(g.t).slice(0,4)));
   n.title=(srvMeta[sid]||{}).name||'Tag de servidor';tw(n);
+  n.style.cursor='pointer';n.onclick=e=>{e.stopPropagation();srvCard(sid)};
 }
 function paintTags(){document.querySelectorAll('.stag[data-tag-uid]').forEach(fillTag)}
 function loadTag(sid,uid){
@@ -2209,7 +2210,7 @@ function myEmojis(){
   return out;
 }
 const encodeEmojis=t=>{const all=myEmojis();return t.replace(/(<:[a-z0-9_]+:[-\w]+>)|:([a-z0-9_]{2,20}(?:~\d+)?):/g,(x,tok,k)=>{const e=!tok&&all.find(e=>e.key===k);return e?'<:'+e.name+':'+e.id+'>':x})};
-const ceImg=(id,name)=>{const i=new Image();i.className='cemo';i.alt=i.title=':'+name+':';loadImg(id).then(v=>{if(v&&v.startsWith('data:image/'))i.src=v}).catch(()=>{});return i};
+const ceImg=(id,name)=>{const i=new Image();i.className='cemo';i.dataset.img=id;i.alt=i.title=':'+name+':';loadImg(id).then(v=>{if(v&&v.startsWith('data:image/'))i.src=v}).catch(()=>{});return i};
 function ce(node){
   const w=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),list=[];while(w.nextNode())list.push(w.currentNode);
   for(const t of list){
@@ -2256,7 +2257,7 @@ function srvEmojis(c,sid){
 function myStickers(){
   return Object.entries(srvMeta).flatMap(([sid,m])=>Object.entries((m&&m.stickers)||{}).map(([name,id])=>({sid,id,name})));
 }
-const stkImg=(id,name,cls='stk')=>{const i=new Image();i.className=cls;i.alt=i.title=String(name||'Figurinha').slice(0,20);loadImg(id).then(v=>{if(v&&v.startsWith('data:image/'))i.src=v}).catch(()=>{});return i};
+const stkImg=(id,name,cls='stk')=>{const i=new Image();i.className=cls;i.dataset.img=id;i.alt=i.title=String(name||'Figurinha').slice(0,20);loadImg(id).then(v=>{if(v&&v.startsWith('data:image/'))i.src=v}).catch(()=>{});return i};
 function drawStickers(q){
   const bd=$('pbd');if(!bd)return;bd.replaceChildren();
   const all=myStickers().filter(e=>!q||e.name.includes(q.toLowerCase()));
@@ -2305,6 +2306,39 @@ function srvStickers(c,sid){
   };
   draw();
 }
+/* ---------- De que servidor é? (emoji, figurinha e tag) ---------- */
+const indexado=new Set();
+// quem administra o servidor grava de qual servidor é cada emoji/figurinha (inclusive os antigos)
+function indexaImgs(sid){
+  const m=srvMeta[sid];if(!m||!me||!(m.owner===me.uid||permIn(sid,me.uid,'manage_server')))return;
+  for(const id of [...Object.values(m.emojis||{}),...Object.values(m.stickers||{})])
+    if(!indexado.has(id)){indexado.add(id);set(ref(db,'imgSrv/'+id),sid).catch(()=>{})} // falha se já existe
+}
+async function srvDaImg(id){
+  const meu=Object.entries(srvMeta).find(([,m])=>[...Object.values(m?.emojis||{}),...Object.values(m?.stickers||{})].includes(id));
+  if(meu)return meu[0];
+  return (await get(ref(db,'imgSrv/'+id))).val();
+}
+async function srvCard(sid){
+  let m=null;try{if(sid)m=(await get(ref(db,'servers/'+sid))).val()}catch{}
+  const dentro=!!(m&&m.members&&m.members[me.uid]),ver=m&&(dentro||m.public===true);
+  const d=view('<div class="pad srvcard"><div class="sci">?</div><h2></h2><p></p></div>');
+  const box=d.querySelector('.srvcard'),ico=d.querySelector('.sci'),h=d.querySelector('h2'),p=d.querySelector('p');
+  if(!ver){h.textContent=m?'Servidor privado':'Servidor desconhecido';p.textContent=m?'O dono deste servidor não deixa mostrar informações sobre ele.':'Não foi possível descobrir de qual servidor é.'}
+  else{
+    const n=Object.keys(m.members||{}).length;
+    h.textContent=m.name;p.textContent=n+(n===1?' membro':' membros')+(dentro?' · você está nele':'');
+    ico.textContent=(m.name||'?').slice(0,2);
+    if(m.icon)loadImg(m.icon).then(v=>{if(v){const i=new Image();i.src=v;i.alt='';ico.replaceChildren(i)}}).catch(()=>{});
+    if(dentro)box.append(btn('Ir para o servidor',()=>{closeModal();pickServer(sid,m.name)},'b2 pri'));
+  }
+  showModal(d);
+}
+document.addEventListener('click',e=>{
+  const i=e.target.closest?.('.m .cemo[data-img], .m .stk[data-img]');if(!i)return;
+  e.preventDefault();e.stopPropagation();
+  srvDaImg(i.dataset.img).then(srvCard).catch(()=>srvCard(null));
+},true);
 const PAL=['#1abc9c','#2ecc71','#3498db','#9b59b6','#e91e63','#f1c40f','#e67e22','#e74c3c','#95a5a6','#607d8b','#11806a','#1f8b4c','#206694','#71368a','#ad1457','#c27c0e','#a84300','#992d22','#979c9f','#546e7a'];
 // seletor de cor próprio (sem a janela genérica do sistema)
 const clamp01=x=>Math.min(1,Math.max(0,x));
@@ -2585,6 +2619,17 @@ function srvProfile(c,sid,aba){
     <div class="blk"><h4>Faixa</h4><div class="bnr"></div></div>
     <div class="blk"><h4>Características</h4><div class="sub" style="margin-bottom:12px">Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</div><div class="trs"></div></div>
     <div class="blk"><h4>Tag do servidor</h4><div class="sub" style="margin-bottom:12px">Escolha um nome de até 4 letras ou números, uma insígnia e uma cor. Deixe o nome vazio para não ter tag.</div><div class="tgrow"></div><div class="btns" style="margin-top:12px"></div></div>`;
+  if(aba!=='tag'){
+    const blk=el('div','blk'),lb=el('label','pubrow'),ck=document.createElement('input');
+    ck.type='checkbox';ck.checked=m.public===true;
+    lb.append(ck,el('span','','Servidor público'));
+    blk.append(el('h4','','Privacidade'),el('div','sub','Público: quem clicar num emoji, figurinha ou tag daqui vê o servidor. Privado: aparece só que ele é privado.'),lb);
+    left.append(blk);
+    ck.onchange=async()=>{
+      try{await set(ref(db,'servers/'+sid+'/public'),ck.checked);toast(ck.checked?'Servidor agora é público.':'Servidor agora é privado.')}
+      catch{ck.checked=!ck.checked;toast('Não foi possível mudar a privacidade.')}
+    };
+  }
   const bar=el('div','sbar'),dirty=()=>bar.classList.toggle('on',iconFile!==null||JSON.stringify(d)!==JSON.stringify(saved));
   const pvDraw=()=>{
     const mem=Object.keys((srvMeta[sid]||{}).members||{}),on=mem.filter(u=>stOf(pres[u])!=='offline').length;
