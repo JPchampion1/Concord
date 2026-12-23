@@ -1063,13 +1063,14 @@ function drawChannels(chs){
     box.append(hd);
     if(!colCats.has(k)){const g=el('div','kg');g.dataset.cat=k;ids.forEach(id=>g.append(row(id)));box.append(g)}
   }
+  tw(box);tw($('chtitle'));
 }
 function pickChannel(cid,name){$('main').classList.remove('friends','nochan');visit('c:'+cur.sid+':'+cid);
   stop('msg');cur.cid=cid;last=null;msgList=[];clearReply();clearPend();loadOwner();
   document.querySelectorAll('.ch').forEach(b=>b.classList.toggle('on',b.dataset.cid===cid));
-  const t=$('chtitle');t.innerHTML='';t.append(chIc(lastChs[cid]),document.createTextNode(name));
+  const t=$('chtitle');t.innerHTML='';t.append(chIc(lastChs[cid]),document.createTextNode(name));tw(t);
   const box=$('msgs');box.innerHTML='';
-  const e=el('div','empty');e.id='emptyMsg';e.append(el('h2','','Bem-vindo ao #'+name),el('div','','Este é o começo do canal. Mande a primeira mensagem!'));box.append(e);
+  const e=el('div','empty');e.id='emptyMsg';e.append(el('h2','','Bem-vindo ao #'+name),el('div','','Este é o começo do canal. Mande a primeira mensagem!'));box.append(e);tw(e);
   const inp=$('msgIn');slowUI();if(!inp.disabled&&!matchMedia('(pointer:coarse)').matches)inp.focus();
   un.msg=listenMsgs(query(ref(db,'messages/'+cur.sid+'/'+cid),limitToLast(100)));
   paintCall();
@@ -3367,7 +3368,7 @@ function paintLobby(){
     lobby.append(g,minimizable());return true;
   }
   const n=Object.keys((here?call.people:callSeen)||{}).length;
-  lobby.append(el('h2','',c.name),el('p','',n===1?'1 pessoa na sala':n+' pessoas na sala'));
+  lobby.append(el('h2','',c.name),el('p','',n===1?'1 pessoa na sala':n+' pessoas na sala'));tw(lobby);
   {const b=el('button','','Entrar na sala de voz');b.onclick=joinCall;lobby.append(b)}
   return true;
 }
