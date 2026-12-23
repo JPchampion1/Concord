@@ -53,6 +53,7 @@ const ICON={
   food:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
   car:'<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
   ball:'<circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M2 12h20"/>',
+  sticker:'<path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V9Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4M8 14s1.5 2 4 2 4-2 4-2"/>',
   bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
   heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
   flag:'<path d="M4 22V4M4 4c3-2 5-2 8 0s5 2 8 0v10c-3 2-5 2-8 0s-5-2-8 0"/>',
@@ -101,10 +102,10 @@ function cropImage(file,round){
       const done=v=>{document.removeEventListener('keydown',esc,true);wrap.remove();ok(v)};
       const esc=e=>{if(e.key==='Escape'){e.stopPropagation();done(null)}};
       const apply=()=>{
-        const N=ban?680:128,M=ban?240:128,c=document.createElement('canvas');c.width=N;c.height=M;const o=c.getContext('2d');
+        const N=ban?680:round==='sticker'?320:128,M=ban?240:N,c=document.createElement('canvas');c.width=N;c.height=M;const o=c.getContext('2d');
         if(round){o.fillStyle='#fff';o.fillRect(0,0,N,M)}
         draw(o,N/2,M/2,N/F);let out=round?c.toDataURL('image/jpeg',.85):c.toDataURL('image/png');
-        if(out.length>380000)out=c.toDataURL('image/jpeg',.6);done(out);
+        if(out.length>380000)out=c.toDataURL(round==='sticker'?'image/webp':'image/jpeg',.6); // webp mantém o fundo transparentedone(out);
       };
       const tools=el('div','cpt'),acts=el('div','cpa');
       tools.append(zoom,btn('↻',()=>{rot=(rot+1)%4;paint()},'b2 sec'));tools.lastChild.title='Girar';
@@ -1208,7 +1209,7 @@ function addMsg(m,quiet){
   const bd=el('div','bd');
   if(m.rp){const r=el('div','rp');r.append(el('b','','@'+String(m.rp.name||'?').slice(0,40)),el('span','',String(m.rp.t||'').replace(CE,':$1:').slice(0,100)));r.onclick=()=>jumpTo(m.rp.id);bd.append(r)}
   if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;deco(nb,m.bot||m.uid);h.append(nb,...(m.bot||isBot(m.uid)?[botTag()]:[tagEl(m.uid)]),el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
-  const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);ce(tx);bd.append(tx);tw(tx);if(onlyEmoji(m.text.replace(CE,'😀')))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.img)bd.append(picBox(m));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
+  const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);ce(tx);bd.append(tx);tw(tx);if(onlyEmoji(m.text.replace(CE,'😀')))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.img)bd.append(picBox(m));if(m.stk)bd.append(stkImg(m.stk,m.sn));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
   row.append(bd);
   if(m.id){
     const tb=el('div','mt'),rb=ib('','reply');rb.title='Responder';rb.onclick=e=>{e.stopPropagation();setReply(m)};for(const e of [...QR,rxRand(m.id)]){const q=el('button','qr',e);q.type='button';q.title='Reagir com '+e;q.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};tb.append(q);tw(q)}
@@ -1219,11 +1220,11 @@ function addMsg(m,quiet){
     rxRefresh[m.id]=drawRx;drawRx(m);
     if(m.uid===me.uid||(ownerUid&&ownerUid===me.uid)||(cur.sid&&permIn(cur.sid,me.uid,'manage_messages',lastChs[cur.cid]))){const db_=ib('del','trash');db_.title='Excluir';db_.onclick=e=>{e.stopPropagation();delMsg(m)};tb.append(db_)}
     row.append(tb);
-    row.onclick=e=>{if(!matchMedia('(pointer:coarse)').matches||e.target.closest('a,button,.pic,.gifmsg,.aud,.poll,.mention,.lk,.inv,.rp'))return;document.querySelectorAll('.m.sel').forEach(x=>x!==row&&x.classList.remove('sel'));row.classList.toggle('sel')};
+    row.onclick=e=>{if(!matchMedia('(pointer:coarse)').matches||e.target.closest('a,button,.pic,.stk,.gifmsg,.aud,.poll,.mention,.lk,.inv,.rp'))return;document.querySelectorAll('.m.sel').forEach(x=>x!==row&&x.classList.remove('sel'));row.classList.toggle('sel')};
   }
   box.append(row);
   last=m;if(stick||m.uid===me.uid)box.scrollTop=box.scrollHeight;
-  if(!quiet&&m.uid!==me.uid&&document.hidden&&P.notif&&myStatus!=='dnd'&&Date.now()-(m.ts||0)<8000&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(m.name||'Concord',{body:m.text||(m.aud?'Áudio':m.gif?'GIF':m.poll?'Enquete':'Imagem')})}catch{}}
+  if(!quiet&&m.uid!==me.uid&&document.hidden&&P.notif&&myStatus!=='dnd'&&Date.now()-(m.ts||0)<8000&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(m.name||'Concord',{body:m.text||(m.aud?'Áudio':m.gif?'GIF':m.stk?'Figurinha':m.poll?'Enquete':'Imagem')})}catch{}}
 }
 $('form').onsubmit=async ev=>{
   ev.preventDefault();
@@ -2182,7 +2183,7 @@ function openServerSettings(sid,tab,sel,sub){
   const m=srvMeta[sid];if(!m)return;
   const own=m.owner===me.uid,ms=own||permIn(sid,me.uid,'manage_server'),mr=permIn(sid,me.uid,'manage_roles');
   if(!ms&&!mr)return;
-  const tabs=[...(ms?[['perfil','Perfil do servidor'],['tag','Tag do servidor'],['convites','Convites'],['bots','Bots'],['emojis','Emojis']]:[]),...(mr?[['cargos','Cargos']]:[])];
+  const tabs=[...(ms?[['perfil','Perfil do servidor'],['tag','Tag do servidor'],['convites','Convites'],['bots','Bots'],['emojis','Emojis'],['figurinhas','Figurinhas']]:[]),...(mr?[['cargos','Cargos']]:[])];
   if(!tabs.some(t=>t[0]===tab))tab=tabs[0][0];
   S.classList.remove('hidden');S.innerHTML='';
   const nav=el('nav'),sec=el('section'),c=el('div','sc wide'),x=ib('sx','x');x.setAttribute('aria-label','Fechar');x.onclick=closeSettings;
@@ -2193,6 +2194,7 @@ function openServerSettings(sid,tab,sel,sub){
   if(tab==='convites')srvInvites(c,sid);
   else if(tab==='bots')srvBots(c,sid);
   else if(tab==='emojis')srvEmojis(c,sid);
+  else if(tab==='figurinhas')srvStickers(c,sid);
   else if(tab==='cargos')srvRoles(c,sid,sel,sub);
   else srvProfile(c,sid,tab);
 }
@@ -2245,6 +2247,59 @@ function srvEmojis(c,sid){
         await set(ref(db,'images/'+id),data);await set(ref(db,'servers/'+sid+'/emojis/'+name),id);imgCache[id]=data;
         ed.replaceChildren();setTimeout(draw,200);
       }catch{sv.disabled=false;toast('Não foi possível salvar o emoji.')}
+    },'pri');
+    ed.replaceChildren(pv,nm,sv);nm.focus();
+  };
+  draw();
+}
+/* ---------- Figurinhas (como os emojis do servidor, só que grandes) ---------- */
+function myStickers(){
+  return Object.entries(srvMeta).flatMap(([sid,m])=>Object.entries((m&&m.stickers)||{}).map(([name,id])=>({sid,id,name})));
+}
+const stkImg=(id,name,cls='stk')=>{const i=new Image();i.className=cls;i.alt=i.title=String(name||'Figurinha').slice(0,20);loadImg(id).then(v=>{if(v&&v.startsWith('data:image/'))i.src=v}).catch(()=>{});return i};
+function drawStickers(q){
+  const bd=$('pbd');if(!bd)return;bd.replaceChildren();
+  const all=myStickers().filter(e=>!q||e.name.includes(q.toLowerCase()));
+  for(const sid of new Set(all.map(e=>e.sid))){
+    const h=el('h4','cehd'),g=el('div','stkgrid');h.append(srvIcon(sid),el('span','',srvMeta[sid].name));
+    for(const e of all.filter(x=>x.sid===sid)){
+      const b=el('button','');b.type='button';b.append(stkImg(e.id,e.name,''));
+      b.onclick=()=>post({stk:e.id,sn:e.name}).then(closePick).catch(()=>{});
+      g.append(b);
+    }
+    bd.append(h,g);
+  }
+  if(!all.length)bd.append(el('div','uempty',q?'Nenhuma figurinha encontrada.':'Nenhuma figurinha ainda. Crie nas configurações do servidor.'));
+}
+function srvStickers(c,sid){
+  c.append(el('h1','','Figurinhas'),el('p','cdesc','Carregue uma imagem, arraste para posicionar, ajuste o zoom e salve. Os membros podem usar em qualquer conversa.'));
+  const file=document.createElement('input');file.type='file';file.accept='image/*';file.hidden=true;
+  const ed=el('div','ced'),list=el('div','clist');c.append(btn('Carregar imagem',()=>file.click(),'pri'),file,ed,list);
+  const draw=()=>{
+    list.replaceChildren();
+    for(const [name,id] of Object.entries(srvMeta[sid]?.stickers||{})){
+      const row=el('div','crow');row.append(stkImg(id,name,'stkmini'),el('span','',name),btn('Excluir',async()=>{
+        try{await set(ref(db,'servers/'+sid+'/stickers/'+name),null);setTimeout(draw,200)}catch{toast('Não foi possível excluir.')}
+      }));list.append(row);
+    }
+  };
+  file.onchange=async()=>{
+    const f=file.files[0];file.value='';if(!f)return;
+    let data;try{data=await cropImage(f,'sticker')}catch{return toast('Não consegui abrir essa imagem.')}
+    if(!data)return;
+    if(data.length>=420000)return toast('Imagem muito pesada. Tente uma mais simples.');
+    const pv=new Image();pv.src=data;pv.alt='Prévia da figurinha';pv.width=pv.height=160;
+    const nm=document.createElement('input');nm.maxLength=20;nm.placeholder='nome_da_figurinha';nm.setAttribute('aria-label','Nome da figurinha');
+    const sv=btn('Salvar figurinha',async()=>{
+      const name=nm.value.trim().toLowerCase();
+      if(!/^[a-z0-9_]{2,20}$/.test(name))return toast('Nome: 2 a 20 letras sem acento, números ou _.');
+      if(srvMeta[sid]?.stickers?.[name])return toast('Já existe uma figurinha com esse nome.');
+      sv.disabled=true;
+      try{
+        const id=push(ref(db,'images')).key;
+        await set(ref(db,'images/'+id),data);await set(ref(db,'servers/'+sid+'/stickers/'+name),id);imgCache[id]=data;
+        ed.replaceChildren();setTimeout(draw,200);
+      }catch{sv.disabled=false;toast('Não foi possível salvar a figurinha.')}
     },'pri');
     ed.replaceChildren(pv,nm,sv);nm.focus();
   };
@@ -2629,20 +2684,22 @@ const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const canSend=()=>!!(cur.cid||cur.dm)&&canPost();
 function toast(t){const e=el('div','toast',t);document.body.append(e);setTimeout(()=>e.remove(),3500)}
 const pick=$('pick');let pickMode=null,gq='',gpage=1,gmore=false,gbusy=false,gtimer,gseq=0;
-function closePick(){pickMode=null;pick.classList.remove('on');pick.innerHTML='';$('gifBtn').classList.remove('on');$('emoBtn').classList.remove('on')}
+function closePick(){pickMode=null;pick.classList.remove('on');pick.innerHTML='';$('gifBtn').classList.remove('on');$('emoBtn').classList.remove('on');$('stkBtn').classList.remove('on')}
 function openPick(mode){
   if(pickMode===mode)return closePick();
   if(!canSend())return;
-  closePlus();closePick();pickMode=mode;pick.classList.add('on');$(mode==='gif'?'gifBtn':'emoBtn').classList.add('on');
+  closePlus();closePick();pickMode=mode;pick.classList.add('on');$({gif:'gifBtn',emoji:'emoBtn',sticker:'stkBtn'}[mode]).classList.add('on');
   pick.innerHTML='<div class="phd"><button type="button" class="gback" id="gback" aria-label="Voltar">'+ic('chev')+'</button><div class="sbox">'+ic('search')+'<input id="pq" type="search" autocomplete="off"></div></div><div class="pbd" id="pbd"></div><div class="pft"></div>';
   const q=$('pq'),bd=$('pbd'),ft=pick.querySelector('.pft');
-  q.placeholder=mode==='gif'?'Pesquisar GIFs ou colar um link':'Buscar emoji';
+  q.placeholder={gif:'Pesquisar GIFs ou colar um link',emoji:'Buscar emoji',sticker:'Buscar figurinha'}[mode];
   if(mode==='gif'){
     gq='';ft.style.display='none';gifHome();
     q.oninput=()=>{clearTimeout(gtimer);gtimer=setTimeout(gifQuery,350)};
     enter(q,()=>{clearTimeout(gtimer);if(gView==='link'&&gLink)gifSend(gLink,'');else gifQuery()});
     $('gback').onclick=()=>{q.value='';gifHome()};
     bd.onscroll=()=>{if(gView==='res'&&gmore&&!gbusy&&bd.scrollTop+bd.clientHeight>bd.scrollHeight-240){gpage++;gbusy=true;gifMore(gseq)}};
+  }else if(mode==='sticker'){
+    ft.style.display='none';drawStickers('');q.oninput=()=>drawStickers(q.value.trim());
   }else{
     EMO.forEach(([n],i)=>{const b=ib('',['smile','leaf','food','car','ball','bulb','heart','flag'][i]);b.title=n;
       b.onclick=()=>{q.value='';drawEmoji('');const h=bd.querySelector('[data-cat="'+n+'"]');if(h)bd.scrollTop=h.offsetTop-bd.offsetTop};ft.append(b)});
@@ -2790,7 +2847,8 @@ function gifBox(m){
 }
 $('gifBtn').onclick=()=>okp('gifs')?openPick('gif'):toast('Você não tem permissão para enviar GIFs aqui.');
 $('emoBtn').onclick=()=>openPick('emoji');
-document.addEventListener('mousedown',e=>{if(pickMode&&!e.target.closest('#pick,#gifBtn,#emoBtn,#plusMenu'))closePick()});
+$('stkBtn').onclick=()=>openPick('sticker');
+document.addEventListener('mousedown',e=>{if(pickMode&&!e.target.closest('#pick,#gifBtn,#emoBtn,#stkBtn,#plusMenu'))closePick()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pickMode)closePick()});
 // ---- áudio
 let rec=null;const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -2993,7 +3051,7 @@ async function loadOwner(){
   const key=cur.dm||cur.cid;
   try{const v=(await get(ref(db,path))).val();if(key!==(cur.dm||cur.cid))return;ownerUid=v;if(v===me.uid)redraw()}catch{}
 }
-const snip=m=>(m.text||(m.aud?'Áudio':m.gif?'GIF':m.poll?'Enquete':m.img?'Imagem':'')).replace(/\s+/g,' ').slice(0,100);
+const snip=m=>(m.text||(m.aud?'Áudio':m.gif?'GIF':m.stk?'Figurinha':m.poll?'Enquete':m.img?'Imagem':'')).replace(/\s+/g,' ').slice(0,100);
 function setReply(m){
   replyTo={id:m.id,uid:m.uid,name:m.name||'?',t:snip(m)};
   const b=$('replybar');b.querySelector('b').textContent=replyTo.name;b.querySelector('small').textContent=replyTo.t;
