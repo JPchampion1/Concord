@@ -55,6 +55,8 @@ const ICON={
   ball:'<circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M2 12h20"/>',
   sticker:'<path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V9Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4M8 14s1.5 2 4 2 4-2 4-2"/>',
   flag:'<path d="M5 21V4h12l-2 4 2 4H5"/>',
+  eyeoff:'<path d="M3 3l18 18M10 6a9 9 0 0 1 11 6 12 12 0 0 1-3 4M6 8a12 12 0 0 0-3 4c2 4 5 6 9 6a10 10 0 0 0 3-.5"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',
   bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
   heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
   flag:'<path d="M4 22V4M4 4c3-2 5-2 8 0s5 2 8 0v10c-3 2-5 2-8 0s-5-2-8 0"/>',
@@ -558,7 +560,7 @@ async function profileView(uid){
     if(!isMe){
       const den=ib('idbtn den','flag');den.type='button';den.title='Denunciar perfil';den.setAttribute('aria-label','Denunciar perfil');
       den.onclick=()=>denunciar('perfil',uid,name);d.querySelector('.pbanner').append(den);
-      botoesRelacao(foot,uid,show);
+      botoesRelacao(d.querySelector('.pbanner'),uid,show);
     }
 
   };
@@ -2512,11 +2514,33 @@ function denunciar(tipo,alvo,nome,extra={},msg=null){
       if(enviando)return;enviando=true;
       try{
         await set(push(ref(db,'reports')),{type:tipo,target:alvo,name:String(nome||'').slice(0,60),by:me.uid,byName:myName().slice(0,60),reason:motivo,ts:serverTimestamp(),...extra});
-        closeModal();toast('Denúncia enviada.');
+        denunciaEnviada(tipo,alvo,nome);
       }catch{enviando=false;toast('Não foi possível enviar a denúncia.')}
     };
     lista.append(b);
   }
+  showModal(d);
+}
+function denunciaEnviada(tipo,alvo,nome){
+  const d=view('<div class="pad den"><h2>Denúncia enviada</h2><div class="den-ok" aria-hidden="true">✓</div><p>Obrigado por ajudar a tornar o Concord mais seguro.</p></div>'),box=d.querySelector('.den');
+  if(tipo!=='servidor'&&alvo!==me.uid){
+    const lista=el('div','den-a');
+    const acao=(rotulo,desc,rel,feito,cls)=>{
+      const linha=el('div','den-r'),txt=el('div','');
+      txt.append(el('b','',rotulo+' '+(nome||'esta pessoa')),el('small','',desc));tw(txt);
+      const b=btn(rotulo,async()=>{
+        b.disabled=true;
+        try{await marcar(alvo,rel);blocos[alvo]=rel;b.textContent=feito;document.querySelectorAll('#msgs .m').forEach(ocultar)}
+        catch{b.disabled=false;toast('Não foi possível. Confira as regras do Firebase.')}
+      },cls);
+      if(relacao(alvo)===rel){b.textContent=feito;b.disabled=true}
+      linha.append(txt,b);lista.append(linha);
+    };
+    acao('Ignorar','Dê espaço a si sem que a pessoa saiba','ignore','Ignorado','sec');
+    acao('Bloquear','Parar de ver as mensagens dela','block','Bloqueado','den-blq');
+    box.append(el('h4','','Outras ações que você pode tomar'),lista);
+  }
+  box.append(btn('Pronto',closeModal,'pri den-pronto'));
   showModal(d);
 }
 function denunciarMsg(m){
@@ -2630,13 +2654,17 @@ async function marcar(uid,tipo){ // tipo: 'block', 'ignore' ou null
   if(tipo==='block')for(const p of ['friends/'+me.uid+'/'+uid,'friends/'+uid+'/'+me.uid,'friendRequests/'+me.uid+'/'+uid,'friendRequests/'+uid+'/'+me.uid])
     await remove(ref(db,p)).catch(()=>{});
 }
-function botoesRelacao(foot,uid,depois){
+function botoesRelacao(banner,uid,depois){
   const r=relacao(uid);
-  const mk=(rotulo,tipo,aviso)=>btn(rotulo,async()=>{
-    try{await marcar(uid,tipo);blocos[uid]=tipo;toast(aviso);depois()}catch{toast('Não foi possível. Confira as regras do Firebase.')}
-  },'lnk');
-  foot.append(r==='ignore'?mk('Deixar de ignorar',null,'Você não está mais ignorando.'):mk('Ignorar','ignore','Pessoa ignorada.'),
-    r==='block'?mk('Desbloquear',null,'Pessoa desbloqueada.'):mk('Bloquear','block','Pessoa bloqueada.'));
+  const mk=(cls,icone,rotulo,tipo,aviso)=>{
+    const x=ib('idbtn ico '+cls+(tipo===null?' on':''),icone);x.type='button';x.title=rotulo;x.setAttribute('aria-label',rotulo);
+    x.onclick=async()=>{
+      try{await marcar(uid,tipo);blocos[uid]=tipo;toast(aviso);depois()}catch{toast('Não foi possível. Confira as regras do Firebase.')}
+    };
+    banner.append(x);
+  };
+  r==='ignore'?mk('ign','eyeoff','Deixar de ignorar',null,'Você não está mais ignorando.'):mk('ign','eyeoff','Ignorar','ignore','Pessoa ignorada.');
+  r==='block'?mk('blq','ban','Desbloquear',null,'Pessoa desbloqueada.'):mk('blq','ban','Bloquear','block','Pessoa bloqueada.');
 }
 const PAL=['#1abc9c','#2ecc71','#3498db','#9b59b6','#e91e63','#f1c40f','#e67e22','#e74c3c','#95a5a6','#607d8b','#11806a','#1f8b4c','#206694','#71368a','#ad1457','#c27c0e','#a84300','#992d22','#979c9f','#546e7a'];
 // seletor de cor próprio (sem a janela genérica do sistema)
