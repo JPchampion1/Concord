@@ -2713,6 +2713,7 @@ function violacoes(){
 function statusBox(){
   const n=nivelConta(),N=NIVEIS[n],box=el('div','st-box st-'+N.cls);
   const titulo=el('h2','',N.titulo),barra=el('ol','st-barra');
+  if(me){const foto=avatar(myName(),me.uid);foto.classList.add('st-foto');box.append(foto)}
   NIVEIS.forEach((v,i)=>{const li=el('li',i===n?'on':'');li.append(el('i','',i===n?(n===0?'✓':n===4?'✕':'!'):''),el('span','',v.curto));barra.append(li)});
   box.append(titulo,el('p','st-txt',N.txt),barra);
   const {ativas,antigas}=violacoes();
