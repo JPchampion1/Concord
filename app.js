@@ -1387,15 +1387,28 @@ async function rodarComando(raw){
 }
 // lista de comandos que aparece ao digitar "/"
 const popCmd=el('div');popCmd.id='cmdpop';popCmd.hidden=true;$('form').append(popCmd);
-function cmdPop(){
-  const v=$('msgIn').value;popCmd.innerHTML='';
-  const q=/^\/(\w*)$/.exec(v);
-  if(q&&cur.sid&&!cur.dm)for(const [n,[perm,uso,desc]] of Object.entries(COMANDOS)){
-    if(!n.startsWith(q[1].toLowerCase())||!permIn(cur.sid,me.uid,perm))continue;
-    const b=el('button');b.type='button';b.append(el('b','','/'+n+' '),el('span','',uso),el('small','',desc));
-    b.onclick=()=>{const i=$('msgIn');i.value='/'+n+' @';i.focus();cmdPop()};popCmd.append(b);
+let cmdVez=0;
+function itemCmd(icone,nome,uso,desc,preencher){
+  const b=el('button'),t=el('span','cmdtx'),l=el('span');b.type='button';
+  l.append(el('b','','/'+nome+' '),el('span','cmduso',uso));t.append(l,el('small','',desc));b.append(icone,t);
+  b.onclick=()=>{const i=$('msgIn');i.value=preencher;i.focus();cmdPop()};
+  popCmd.append(b);popCmd.hidden=false;
+}
+async function cmdPop(){
+  const vez=++cmdVez,q=/^\/(\w*)$/.exec($('msgIn').value),sid=cur.sid;
+  popCmd.innerHTML='';popCmd.hidden=true;
+  if(!q||!sid||cur.dm)return;
+  const busca=q[1].toLowerCase();
+  for(const [n,[perm,uso,desc]] of Object.entries(COMANDOS))
+    if(n.startsWith(busca)&&permIn(sid,me.uid,perm))itemCmd(el('span','cmdic','/'),n,uso,desc,'/'+n+' @');
+  // comandos dos bots que estão no servidor
+  const bots=Object.entries((srvMeta[sid]||{}).members||{}).filter(([,v])=>v.bot);
+  const dados=await Promise.all(bots.map(([id])=>get(ref(db,'bots/'+id)).then(r=>[id,r.val()]).catch(()=>[id,null])));
+  if(vez!==cmdVez)return; // a pessoa já digitou outra coisa
+  for(const [id,bot] of dados)for(const n of Object.keys(bot?.cmds||{}).sort()){
+    if(!n.startsWith(busca)||COMANDOS[n])continue;
+    itemCmd(avatar(bot.name||'Bot',id),n,'',(bot.name||'Bot')+(bot.cmds[n].eph?' · só você vê a resposta':''),'/'+n);
   }
-  popCmd.hidden=!popCmd.childElementCount;
 }
 $('msgIn').addEventListener('input',cmdPop);
 
@@ -2091,7 +2104,7 @@ function watchBotChannel(id,sid,cid){
 async function botOnMessage(id,sid,cid,key,m){
   const sk=id+key;if(botSeen.has(sk))return;botSeen.add(sk);if(botSeen.size>5000)botSeen.clear();
   const b=botSt.cfg[id];if(!b||!m||m.bot||typeof m.text!=='string'||(m.ts||0)<botSt.t0)return;
-  const pre=b.prefix||'!';if(!m.text.startsWith(pre))return;
+  const pre=m.text.startsWith('/')?'/':b.prefix||'!';if(!m.text.startsWith(pre))return; // bots respondem ao prefixo e ao "/"
   const name=m.text.slice(pre.length).trim().split(/\s+/)[0].toLowerCase(),cmd=name&&(b.cmds||{})[name];
   if(!cmd||!cmd.reply)return;
   try{
