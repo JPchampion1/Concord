@@ -2547,7 +2547,7 @@ $('form').addEventListener('submit',digParar);
   }).observe(box,{childList:true});
 }
 /* ---------- Denúncias e painel do admin ---------- */
-let souAdm=false,admUn=[],denuncias={},banidos={},listaAdm=null,jaVi=null,admAba='den',banido=null;
+let souAdm=false,cargo='',admUn=[],denuncias={},banidos={},listaAdm=null,jaVi=null,admAba='den',banido=null;
 const MOTIVOS=['Não gostei disso','Spam','Abuso ou assédio','Desinformação nociva ou glorificação da violência','Expondo informações pessoais de identificação','Outra coisa'];
 // clicar no motivo já envia; msg (opcional) mostra a mensagem escolhida
 function denunciar(tipo,alvo,nome,extra={},msg=null){
@@ -2622,9 +2622,10 @@ const banir=(uid,motivo='')=>uid===me.uid?Promise.reject(new Error('não dá pra
 const DURACOES=[['10 minutos',6e5],['1 hora',36e5],['1 dia',864e5],['7 dias',6048e5],['30 dias',2592e6]];
 let punidos={};
 const ate=t=>new Date(t).toLocaleString('pt-BR');
+const ehAdm=()=>cargo==='adm'||cargo==='dono';
 function punir(uid){
   const box=el('div','adm-p'),tipo=el('select',''),dur=el('select',''),txt=el('input','');
-  [['aviso','Enviar aviso'],['mute','Limitar (não envia mensagens)'],['susp','Suspender temporariamente'],['ban','Suspender permanentemente']].forEach(([v,n])=>tipo.append(new Option(n,v)));
+  [['aviso','Enviar aviso'],['mute','Limitar (não envia mensagens)'],['susp','Suspender temporariamente'],['ban','Suspender permanentemente']].filter(([v])=>ehAdm()||v==='aviso'||v==='mute').forEach(([v,n])=>tipo.append(new Option(n,v)));
   DURACOES.forEach(([n,v])=>dur.append(new Option(n,v)));
   tipo.setAttribute('aria-label','Punição');dur.setAttribute('aria-label','Duração');
   txt.maxLength=200;txt.placeholder='Texto do aviso ou motivo';
@@ -2645,7 +2646,8 @@ function painel(){
   const p=$('admPanel');if(!p||p.querySelector('.adm-p input:focus,.adm-p select:focus'))return;
   const lista=p.querySelector('.adm-l');lista.replaceChildren();
   p.querySelectorAll('.adm-t button').forEach(b=>b.classList.toggle('on',b.dataset.a===admAba));
-  if(admAba==='adm'){abaAdmins(lista);return}
+  p.querySelector('[data-a=adm]').hidden=cargo!=='dono';
+  if(admAba==='adm'&&cargo==='dono'){abaAdmins(lista);return}
   if(admAba==='ban'){
     const itensP=Object.keys(banidos).map(uid=>[uid,'Suspenso permanentemente',()=>set(ref(db,'banned/'+uid),null)]);
     for(const [uid,v] of Object.entries(punidos))for(const [k,rot] of [['aviso','Com aviso'],['mute','Limitado'],['susp','Suspenso']])
@@ -2653,7 +2655,7 @@ function painel(){
     for(const [uid,desc,tirar] of itensP){
       const c=el('div','adm-c'),n=el('b','',uid);
       get(ref(db,'users/'+uid+'/name')).then(s=>{if(s.val())n.textContent=s.val()}).catch(()=>{});
-      const a=el('div','adm-a');a.append(perigo('Remover punição',tirar));c.append(n,el('small','',desc),a);lista.append(c);
+      const a=el('div','adm-a');if(ehAdm()||/^(Com aviso|Limitado)/.test(desc))a.append(perigo('Remover punição',tirar));c.append(n,el('small','',desc),a);lista.append(c);
     }
     if(!itensP.length)lista.append(el('p','adm-v','Ninguém punido.'));
     return;
@@ -2669,8 +2671,8 @@ function painel(){
     if(r.gif&&/^https:\/\//.test(r.gif)){const l=el('a','','Abrir GIF');l.href=r.gif;l.target='_blank';l.rel='noopener noreferrer';c.append(l)}
     c.append(el('small','','Denunciado por '+(r.byName||r.by)));
     if(r.type==='msg')a.append(perigo('Apagar mensagem',()=>remove(ref(db,r.path))));
-    if(r.type==='perfil')a.append(perigo('Limpar foto e bio',()=>update(ref(db),{['avatars/'+r.target]:null,['users/'+r.target+'/bio']:null})));
-    if(r.type==='servidor')a.append(perigo('Apagar servidor',()=>apagarServidor(r.target)));
+    if(r.type==='perfil'&&ehAdm())a.append(perigo('Limpar foto e bio',()=>update(ref(db),{['avatars/'+r.target]:null,['users/'+r.target+'/bio']:null})));
+    if(r.type==='servidor'&&ehAdm())a.append(perigo('Apagar servidor',()=>apagarServidor(r.target)));
     a.append(perigo('Arquivar',()=>remove(ref(db,'reports/'+id))));
     c.append(a);
     if(r.type!=='servidor')c.append(punir(r.target));
@@ -2679,32 +2681,33 @@ function painel(){
   }
   if(!itens.length)lista.append(el('p','adm-v','Nenhuma denúncia. Tudo em ordem.'));
 }
-async function addAdmin(arroba){
+const CARGOS={mod:'Moderador',adm:'Admin',dono:'Dono'};
+async function addAdmin(arroba,novo){
   const h=cleanUser(arroba);
   if(!UN_RE.test(h))return toast('Digite um @ válido.');
   try{
     const uid=(await get(ref(db,'usernames/'+h))).val();
     if(!uid)return toast('Não achei ninguém com esse @.');
-    await set(ref(db,'admins/'+uid),true);toast('@'+h+' agora é admin.');
+    await set(ref(db,'admins/'+uid),novo);toast('@'+h+' agora é '+CARGOS[novo]+'.');
   }catch(e){console.warn(e);toast('Sem permissão. Confira as regras do Firebase.')}
 }
 function abaAdmins(lista){
-  const form=el('div','adm-p'),campo=el('input','');campo.placeholder='@usuario';campo.maxLength=21;campo.setAttribute('aria-label','@ do novo admin');
+  const form=el('div','adm-p'),campo=el('input','');campo.placeholder='@usuario';campo.maxLength=21;campo.setAttribute('aria-label','@ da pessoa');
+  const sel=el('select','');sel.setAttribute('aria-label','Cargo');sel.append(new Option('Moderador','mod'),new Option('Admin','adm'));
   let armado='';
-  const b=btn('Tornar admin',async()=>{
+  const b=btn('Dar cargo',async()=>{
     const v=campo.value.trim();if(!v)return toast('Digite o @ da pessoa.');
-    if(armado!==v){armado=v;b.textContent='Confirmar? Admin pode tudo';return}
-    armado='';b.disabled=true;await addAdmin(v);b.disabled=false;b.textContent='Tornar admin';campo.value='';
+    if(armado!==v){armado=v;b.textContent='Confirmar?';return}
+    armado='';b.disabled=true;await addAdmin(v,sel.value);b.disabled=false;b.textContent='Dar cargo';campo.value='';
   },'adm-x');
-  campo.oninput=()=>{armado='';b.textContent='Tornar admin'};
-  form.append(campo,b);lista.append(form);
+  campo.oninput=()=>{armado='';b.textContent='Dar cargo'};
+  form.append(campo,sel,b);lista.append(form);
   if(!listaAdm){lista.append(el('p','adm-v','Para ver a lista de admins, publique a regra nova.'));return}
-  for(const uid of Object.keys(listaAdm).filter(k=>listaAdm[k]===true)){
+  for(const uid of Object.keys(listaAdm).filter(k=>listaAdm[k])){
     const c=el('div','adm-c'),n=el('b','',uid);
     get(ref(db,'users/'+uid)).then(r=>{const u=r.val();if(u?.name)n.textContent=u.name+(u.username?' (@'+u.username+')':'')}).catch(()=>{});
-    c.append(n);
-    if(uid===me.uid)c.append(el('small','','Você'));
-    else{const a=el('div','adm-a');a.append(perigo('Remover admin',()=>set(ref(db,'admins/'+uid),null)));c.append(a)}
+    c.append(n,el('small','',CARGOS[listaAdm[uid]===true?'adm':listaAdm[uid]]||''));
+    if(uid!==me.uid&&listaAdm[uid]!=='dono'){const a=el('div','adm-a');a.append(perigo('Remover cargo',()=>set(ref(db,'admins/'+uid),null)));c.append(a)}
     lista.append(c);
   }
 }
@@ -2712,20 +2715,21 @@ function abrirPainel(){
   if($('admPanel'))return;
   window.Notification?.permission==='default'&&Notification.requestPermission();
   const p=el('div','');p.id='admPanel';
-  p.innerHTML='<div class="adm-box" role="dialog" aria-label="Painel do admin"><header><h2>Painel do admin</h2><button type="button" class="adm-f" aria-label="Fechar">×</button></header><div class="adm-t"><button type="button" data-a="den">Denúncias</button><button type="button" data-a="ban">Punições</button><button type="button" data-a="adm">Admins</button></div><div class="adm-l"></div></div>';
+  p.innerHTML='<div class="adm-box" role="dialog" aria-label="Painel do admin"><header><h2>Painel do admin</h2><button type="button" class="adm-f" aria-label="Fechar">×</button></header><div class="adm-t"><button type="button" data-a="den">Denúncias</button><button type="button" data-a="ban">Punições</button><button type="button" data-a="adm" hidden>Equipe</button></div><div class="adm-l"></div></div>';
   p.querySelector('.adm-f').onclick=()=>p.remove();p.onclick=e=>{if(e.target===p)p.remove()};
   p.querySelectorAll('.adm-t button').forEach(b=>b.onclick=()=>{admAba=b.dataset.a;painel()});
   document.body.append(p);painel();
 }
 function admSelo(){const b=$('admBtn');if(!b)return;const n=Object.keys(denuncias).length;b.dataset.n=n>99?'99+':n||'';b.title='Painel do admin'+(n?` (${n})`:'')}
 function admIniciar(uid){
-  admUn.forEach(f=>f());admUn=[];souAdm=false;banido=null;denuncias={};banidos={};jaVi=null;$('admBtn')?.remove();$('admPanel')?.remove();
+  admUn.forEach(f=>f());admUn=[];souAdm=false;cargo='';banido=null;denuncias={};banidos={};jaVi=null;$('admBtn')?.remove();$('admPanel')?.remove();
   if(!uid)return;
   admUn.push(onValue(ref(db,'banned/'+uid),s=>{banido=s.exists()?(s.val()||{}):null;penaTela()},()=>{}));
   admUn.push(onValue(ref(db,'admins/'+uid),s=>{
-    if(s.val()!==true){if(souAdm)location.reload();return} // deixou de ser admin
-    if(souAdm)return;
-    souAdm=true;
+    const v=s.val(),novo=v===true?'adm':['mod','adm','dono'].includes(v)?v:'';
+    if(souAdm){if(novo!==cargo)location.reload();return} // o cargo mudou
+    if(!novo)return;
+    cargo=novo;souAdm=true;
     const b=ib('','shield');b.id='admBtn';b.type='button';b.onclick=abrirPainel;
     // fica DENTRO da barra; a lista é redesenhada às vezes, então o botão volta sozinho
     const rail=$('servers'),repor=()=>{if(b.parentElement!==rail)rail.append(b);admSelo()};
