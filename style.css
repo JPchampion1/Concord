@@ -1187,7 +1187,6 @@ button>img.emoji+b{margin-left:4px}
 .st-box.st-ban .st-foto{filter:grayscale(1)}
 
 /* configurações no formato de duas colunas */
-body:not([data-theme="light"]):not([data-theme="custom"]) #settings{--bg1:#0b0b0d;--bg2:#000;--bg3:#000;--hov:#1b1b1e;--inp:#111113}
 #settings nav{padding:12px 24px 16px;width:264px;border-right:1px solid #8883}
 #settings nav>*{flex:none}
 .cfg-eu{display:flex;align-items:center;gap:10px;padding:0 0 12px;border:0;background:none;color:var(--txt);text-align:left;cursor:pointer}
