@@ -1114,3 +1114,6 @@ button>img.emoji+b{margin-left:4px}
 .pbanner{position:relative}
 .pbanner .idbtn{position:absolute;left:10px;top:10px;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:700 12px sans-serif;cursor:pointer}
 .pbanner .idbtn:hover{background:#000}
+.md>.x{z-index:3}
+.pbanner .idbtn.den{left:50px;display:grid;place-items:center}
+.pbanner .idbtn.den svg{width:16px;height:16px}
