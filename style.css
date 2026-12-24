@@ -1111,3 +1111,6 @@ button>img.emoji+b{margin-left:4px}
 .adm-c blockquote{margin:4px 0;padding:6px 10px;border-left:3px solid var(--err);white-space:pre-wrap}
 .adm-img{max-width:160px;max-height:160px}
 .adm-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pbanner{position:relative}
+.pbanner .idbtn{position:absolute;left:10px;top:10px;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font:700 12px sans-serif;cursor:pointer}
+.pbanner .idbtn:hover{background:#000}
