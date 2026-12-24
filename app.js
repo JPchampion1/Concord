@@ -546,6 +546,7 @@ async function profileView(uid){
     act.innerHTML='';foot.innerHTML='';hint.textContent='';applyPhoto(av);
     d.querySelector('.puser').textContent=(isMe?myUser:u.username)?'@'+(isMe?myUser:u.username):'';
     if(isMe){const b=el('button','b2 pri','Editar perfil');b.onclick=edit;act.append(b)}
+    else if(relacao(uid)==='block'){hint.textContent='Você bloqueou esta pessoa.'}
     else if(u.bot){hint.textContent='Este é um bot.'}
     else if(friendList[uid]){const b=el('button','b2 pri','Enviar mensagem');b.onclick=()=>openDm({uid,name}).catch(()=>{});act.append(b)}
     else{const b=el('button','b2 pri','Adicionar amigo');b.onclick=async()=>{
@@ -557,6 +558,7 @@ async function profileView(uid){
     if(!isMe){
       const den=ib('idbtn den','flag');den.type='button';den.title='Denunciar perfil';den.setAttribute('aria-label','Denunciar perfil');
       den.onclick=()=>denunciar('perfil',uid,name);d.querySelector('.pbanner').append(den);
+      botoesRelacao(foot,uid,show);
     }
 
   };
@@ -1296,7 +1298,7 @@ function addMsg(m,quiet){
   const stick=box.scrollHeight-box.scrollTop-box.clientHeight<120;
   const d=new Date(msgTime(m)),hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   const grouped=!m.rp&&last&&last.uid===m.uid&&msgTime(m)-msgTime(last)<300000;
-  const row=el('div','m'+(grouped?'':' first'));row.dataset.id=m.id||'';
+  const row=el('div','m'+(grouped?'':' first'));row.dataset.id=m.id||'';row.dataset.uid=m.bot||m.uid;
   if(m.uid!==me.uid&&(m.ev==='everyone'||(m.ev==='here'&&myStatus!=='offline')||(m.mn&&m.mn[me.uid])||(m.mr&&cur.sid&&myRoles(cur.sid,me.uid).some(r=>m.mr[r]))))row.classList.add('ment');
   const open=()=>profileView(m.bot||m.uid);
   if(grouped){row.append(el('div','sp',hm))}else{const av=avatar(m.name,m.bot||m.uid);av.classList.add('lk');av.onclick=open;row.append(av)}
@@ -1304,7 +1306,7 @@ function addMsg(m,quiet){
   if(m.rp){const r=el('div','rp');r.append(el('b','','@'+String(m.rp.name||'?').slice(0,40)),el('span','',String(m.rp.t||'').replace(CE,':$1:').slice(0,100)));r.onclick=()=>jumpTo(m.rp.id);bd.append(r)}
   if(!grouped){const h=el('div','hd'),nb=el('b','lk',m.name);nb.onclick=open;deco(nb,m.bot||m.uid);h.append(nb,...(m.bot||isBot(m.uid)?[botTag()]:[tagEl(m.uid)]),el('span','',d.toLocaleDateString('pt-BR')+' '+hm));bd.append(h)}
   const [tx,inv,yt]=richText(m.text||'');if(m.text){mentify(tx,m);ce(tx);bd.append(tx);tw(tx);if(onlyEmoji(m.text.replace(CE,'😀')))tx.classList.add('jumbo')}if(inv)bd.append(inviteCard(inv));if(yt)bd.append(ytBox(yt));if(m.text)bd.append(...embBoxes(m.text));if(m.img)bd.append(picBox(m));if(m.stk)bd.append(stkImg(m.stk,m.sn));if(m.gif)bd.append(gifBox(m));if(m.poll)bd.append(pollBox(m));if(m.aud)bd.append(audBox(m));
-  row.append(bd);
+  row.append(bd);ocultar(row);
   if(m.id){
     const tb=el('div','mt'),rb=ib('','reply');rb.title='Responder';rb.onclick=e=>{e.stopPropagation();setReply(m)};for(const e of [...QR,rxRand(m.id)]){const q=el('button','qr',e);q.type='button';q.title='Reagir com '+e;q.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};tb.append(q);tw(q)}
     const ab=ib('','smile');ab.title='Adicionar reação';ab.onclick=ev=>{ev.stopPropagation();rxPicker(ab,m)};tb.append(ab);
@@ -1319,7 +1321,7 @@ function addMsg(m,quiet){
   }
   box.append(row);
   last=m;if(stick||m.uid===me.uid)box.scrollTop=box.scrollHeight;
-  if(!quiet&&m.uid!==me.uid&&document.hidden&&P.notif&&myStatus!=='dnd'&&Date.now()-(m.ts||0)<8000&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(m.name||'Concord',{body:m.text||(m.aud?'Áudio':m.gif?'GIF':m.stk?'Figurinha':m.poll?'Enquete':'Imagem')})}catch{}}
+  if(!quiet&&m.uid!==me.uid&&!relacao(m.bot||m.uid)&&document.hidden&&P.notif&&myStatus!=='dnd'&&Date.now()-(m.ts||0)<8000&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(m.name||'Concord',{body:m.text||(m.aud?'Áudio':m.gif?'GIF':m.stk?'Figurinha':m.poll?'Enquete':'Imagem')})}catch{}}
 }
 $('form').onsubmit=async ev=>{
   ev.preventDefault();
@@ -2446,7 +2448,7 @@ const digAqui=()=>!me||cur.home?null:cur.dm?'typingDm/'+cur.dm:cur.sid&&cur.cid?
 function digParar(){if(!digMeu)return;const r=ref(db,digMeu);digMeu=null;digUlt=0;remove(r).catch(()=>{})}
 function digPinta(){
   const box=$('typingBar');if(!box)return;
-  const nomes=Object.entries(digQuem).filter(([u,v])=>u!==me?.uid&&v&&nowTs()-v.t<7000).map(([,v])=>String(v.n||'Alguém').slice(0,32));
+  const nomes=Object.entries(digQuem).filter(([u,v])=>u!==me?.uid&&!relacao(u)&&v&&nowTs()-v.t<7000).map(([,v])=>String(v.n||'Alguém').slice(0,32));
   const chave=nomes.join('\n');if(box.dataset.k===chave)return;box.dataset.k=chave; // não reinicia a animação à toa
   box.hidden=!nomes.length;if(!nomes.length)return;
   const pts=el('span','pontos');pts.append(el('i'),el('i'),el('i'));
@@ -2490,25 +2492,37 @@ $('form').addEventListener('submit',digParar);
 }
 /* ---------- Denúncias e painel do admin ---------- */
 let souAdm=false,admUn=[],denuncias={},banidos={},jaVi=null,admAba='den';
-const MOTIVOS=['Spam','Assédio ou ofensa','Conteúdo impróprio','Golpe ou link malicioso','Se passando por outra pessoa','Outro'];
-function denunciar(tipo,alvo,nome,extra={}){
-  const d=view('<div class="pad"><h2></h2><p>A denúncia vai direto para o administrador.</p><select class="den-i"></select><textarea class="den-i" maxlength="300" rows="3" placeholder="Detalhes (opcional)"></textarea><div class="den-b"></div></div>');
+const MOTIVOS=['Não gostei disso','Spam','Abuso ou assédio','Desinformação nociva ou glorificação da violência','Expondo informações pessoais de identificação','Outra coisa'];
+// clicar no motivo já envia; msg (opcional) mostra a mensagem escolhida
+function denunciar(tipo,alvo,nome,extra={},msg=null){
+  const d=view('<div class="pad den"><h2></h2><p>Selecione a opção que melhor descreve o problema.</p><div class="den-l"></div></div>');
   d.querySelector('h2').textContent='Denunciar '+({perfil:'perfil',msg:'mensagem',servidor:'servidor'})[tipo];
-  const sel=d.querySelector('select'),obs=d.querySelector('textarea');
-  sel.setAttribute('aria-label','Motivo');for(const m of MOTIVOS)sel.append(new Option(m));
-  const env=btn('Enviar denúncia',async()=>{
-    env.disabled=true;
-    try{
-      await set(push(ref(db,'reports')),{type:tipo,target:alvo,name:String(nome||'').slice(0,60),by:me.uid,byName:myName().slice(0,60),reason:sel.value,obs:obs.value.trim(),ts:serverTimestamp(),...extra});
-      closeModal();toast('Denúncia enviada.');
-    }catch{env.disabled=false;toast('Não foi possível enviar a denúncia.')}
-  },'b2 pri');
-  d.querySelector('.den-b').append(env);showModal(d);
+  const lista=d.querySelector('.den-l');
+  if(msg){
+    const card=el('div','den-m'),col=el('div',''),topo=el('div','');
+    topo.append(el('b','',msg.name||'?'),el('small','',new Date(msg.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));
+    col.append(topo,el('div','den-t',msg.text||(msg.stk?'Figurinha':msg.gif?'GIF':msg.poll?'Enquete':msg.img?'Imagem':'Mensagem')));
+    card.append(avatar(msg.name||'?',msg.uid),col);tw(col);
+    lista.before(el('h4','','Mensagem selecionada'),card);
+  }
+  let enviando=false;
+  for(const motivo of MOTIVOS){
+    const b=el('button','den-o');b.type='button';b.append(el('span','',motivo),el('span','den-s','›'));
+    b.onclick=async()=>{
+      if(enviando)return;enviando=true;
+      try{
+        await set(push(ref(db,'reports')),{type:tipo,target:alvo,name:String(nome||'').slice(0,60),by:me.uid,byName:myName().slice(0,60),reason:motivo,ts:serverTimestamp(),...extra});
+        closeModal();toast('Denúncia enviada.');
+      }catch{enviando=false;toast('Não foi possível enviar a denúncia.')}
+    };
+    lista.append(b);
+  }
+  showModal(d);
 }
 function denunciarMsg(m){
   const extra={path:msgPath()+'/'+m.id};
   for(const k of ['text','img','stk','gif'])if(typeof m[k]==='string')extra[k]=m[k];
-  denunciar('msg',m.uid,m.name,extra);
+  denunciar('msg',m.uid,m.name,extra,m);
 }
 // botão de clicar duas vezes para confirmar
 function perigo(rotulo,acao){
@@ -2592,6 +2606,38 @@ function admIniciar(uid){
 }
 onAuthStateChanged(auth,u=>admIniciar(u?.uid));
 
+/* ---------- Bloquear e ignorar ---------- */
+let blocos={},blocosUn=null;
+const relacao=uid=>blocos[uid]||null; // 'block', 'ignore' ou null
+onAuthStateChanged(auth,u=>{
+  blocosUn?.();blocosUn=null;blocos={};
+  if(u)blocosUn=onValue(ref(db,'blocks/'+u.uid),s=>{blocos=s.val()||{};document.querySelectorAll('#msgs .m').forEach(ocultar)},()=>{});
+});
+function ocultar(row){
+  const r=relacao(row.dataset.uid),estado=r||'';
+  if((row.dataset.rel||'')===estado)return;
+  row.dataset.rel=estado;row.querySelector('.ocb')?.remove();row.classList.toggle('oculta',!!r);
+  if(!r)return;
+  const rot=r==='block'?'Mensagem de pessoa bloqueada':'Mensagem de pessoa ignorada';
+  const b=el('button','ocb',rot+' · mostrar');b.type='button';
+  b.onclick=e=>{e.stopPropagation();const esconde=row.classList.toggle('oculta');b.textContent=rot+(esconde?' · mostrar':' · esconder')};
+  row.prepend(b);
+}
+async function marcar(uid,tipo){ // tipo: 'block', 'ignore' ou null
+  const dm=[me.uid,uid].sort().join('_');
+  await set(ref(db,'blocks/'+me.uid+'/'+uid),tipo);
+  await set(ref(db,'dmBlocks/'+dm+'/'+me.uid),tipo==='block'?true:null).catch(()=>{});
+  if(tipo==='block')for(const p of ['friends/'+me.uid+'/'+uid,'friends/'+uid+'/'+me.uid,'friendRequests/'+me.uid+'/'+uid,'friendRequests/'+uid+'/'+me.uid])
+    await remove(ref(db,p)).catch(()=>{});
+}
+function botoesRelacao(foot,uid,depois){
+  const r=relacao(uid);
+  const mk=(rotulo,tipo,aviso)=>btn(rotulo,async()=>{
+    try{await marcar(uid,tipo);blocos[uid]=tipo;toast(aviso);depois()}catch{toast('Não foi possível. Confira as regras do Firebase.')}
+  },'lnk');
+  foot.append(r==='ignore'?mk('Deixar de ignorar',null,'Você não está mais ignorando.'):mk('Ignorar','ignore','Pessoa ignorada.'),
+    r==='block'?mk('Desbloquear',null,'Pessoa desbloqueada.'):mk('Bloquear','block','Pessoa bloqueada.'));
+}
 const PAL=['#1abc9c','#2ecc71','#3498db','#9b59b6','#e91e63','#f1c40f','#e67e22','#e74c3c','#95a5a6','#607d8b','#11806a','#1f8b4c','#206694','#71368a','#ad1457','#c27c0e','#a84300','#992d22','#979c9f','#546e7a'];
 // seletor de cor próprio (sem a janela genérica do sistema)
 const clamp01=x=>Math.min(1,Math.max(0,x));
