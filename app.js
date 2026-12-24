@@ -550,11 +550,15 @@ async function profileView(uid){
     else if(friendList[uid]){const b=el('button','b2 pri','Enviar mensagem');b.onclick=()=>openDm({uid,name}).catch(()=>{});act.append(b)}
     else{const b=el('button','b2 pri','Adicionar amigo');b.onclick=async()=>{
       try{const r=await requestTo(uid);b.textContent=r==='accepted'?'Amigos':'Pedido enviado';b.disabled=true}catch(e){hint.textContent=typeof e==='string'?e:'Não foi possível enviar o pedido.'}};act.append(b)}
-    d.querySelector('.idbtn')?.remove();
+    d.querySelectorAll('.idbtn').forEach(x=>x.remove());
     const idb=el('button','idbtn','ID');idb.type='button';idb.title='Copiar ID';idb.setAttribute('aria-label','Copiar ID');
     idb.onclick=()=>navigator.clipboard.writeText(uid).then(()=>toast('ID copiado.')).catch(()=>prompt('Copie o ID:',uid));
     d.querySelector('.pbanner').append(idb);
-    if(!isMe)foot.append(btn('Denunciar perfil',()=>denunciar('perfil',uid,name),'lnk'));
+    if(!isMe){
+      const den=ib('idbtn den','flag');den.type='button';den.title='Denunciar perfil';den.setAttribute('aria-label','Denunciar perfil');
+      den.onclick=()=>denunciar('perfil',uid,name);d.querySelector('.pbanner').append(den);
+    }
+
   };
   const edit=()=>{ // modo edição
     let photo; // undefined = sem mudança, null = remover, texto = nova foto
@@ -3031,7 +3035,9 @@ function drawEmoji(q){
     for(const [,l] of EMO){for(const e of l){if(!e[3])e[3]=norm(e[1]+' '+e[2]);if(e[3].includes(n)){r.push(e);if(r.length>=300)break}}}
     if(r.length){grid('Resultados',r);tw(bd)}else if(!custom) bd.append(el('div','uempty','Nenhum emoji encontrado.'));return;
   }
-  if(P.recent&&P.recent.length)grid('Recentes',P.recent.map(c=>[c,'']));
+  // emojis recentes têm lista própria; P.recent é das conversas abertas
+  P.emos||=(P.recent||[]).filter(c=>!/^[cd]:/.test(c));
+  if(P.emos.length)grid('Recentes',P.emos.map(c=>[c,'']));
   for(const [n,l] of EMO)grid(n,l);
   tw(bd);
 }
@@ -3040,7 +3046,7 @@ function insertEmoji(c){
   const a=i.selectionStart??i.value.length,b=i.selectionEnd??a;i.setRangeText(c,a,b,'end');growIn();
   if(!isMob())i.focus();
   if(c.length>2&&c[0]===':')return;
-  P.recent=[c,...(P.recent||[]).filter(x=>x!==c)].slice(0,24);saveP();
+  P.emos=[c,...(P.emos||[]).filter(x=>x!==c&&!/^[cd]:/.test(x))].slice(0,24);saveP();
 }
 const gifPrev=g=>{for(const k of ['sm','xs','md','hd']){const u=g.file&&g.file[k]&&g.file[k].gif&&g.file[k].gif.url;if(u)return u}};
 const gifFull=g=>{for(const k of ['md','hd','sm','xs']){const u=g.file&&g.file[k]&&g.file[k].gif&&g.file[k].gif.url;if(u)return u}};
