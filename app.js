@@ -307,7 +307,7 @@ const loadImg=async id=>{if(imgCache[id])return imgCache[id];const v=(await get(
 // só o dono grava: resumo das permissões que as regras do Firebase conseguem conferir
 function staffSync(sid){
   const m=srvMeta[sid];if(!m||!me||m.owner!==me.uid)return;
-  const up={},K={server:'manage_server',channels:'manage_channels',roles:'manage_roles',messages:'manage_messages',slow:'ignore_slow'};
+  const up={},K={server:'manage_server',channels:'manage_channels',roles:'manage_roles',messages:'manage_messages',slow:'ignore_slow',kick:'kick',ban:'ban',timeout:'timeout'};
   for(const u of new Set([...Object.keys(m.members||{}),...Object.keys(m.staff||{})])){
     const old=(m.staff||{})[u]||{};
     for(const [k,p] of Object.entries(K)){
@@ -830,6 +830,7 @@ async function joinServer(sid,inv={}){
   if(!inv.code){toast('Este link antigo não vale mais. Peça um convite novo.');throw 'inv'}
   const s=await get(ref(db,'servers/'+sid+'/name'));
   if(!s.exists())throw 'nf';
+  if((await get(ref(db,'serverBans/'+sid+'/'+me.uid))).exists()){toast('Você foi banido deste servidor.');throw 'ban'}
   await update(ref(db),{['servers/'+sid+'/members/'+me.uid]:{name:myName(),inv:inv.code},['userServers/'+me.uid+'/'+sid]:{name:s.val()}});
   let roleFail=false;
   if(inv.role){ // o cargo do convite é aplicado depois da entrada; se falhar, a pessoa continua no servidor
@@ -1095,7 +1096,11 @@ function pickChannel(cid,name){$('main').classList.remove('friends','nochan');vi
   const box=$('msgs');box.innerHTML='';
   const e=el('div','empty');e.id='emptyMsg';e.append(el('h2','','Bem-vindo ao #'+name),el('div','','Este é o começo do canal. Mande a primeira mensagem!'));box.append(e);tw(e);
   const inp=$('msgIn');slowUI();if(!inp.disabled&&!matchMedia('(pointer:coarse)').matches)inp.focus();
-  un.msg=listenMsgs(query(ref(db,'messages/'+cur.sid+'/'+cid),limitToLast(100)));
+  const sid=cur.sid,pararMsgs=listenMsgs(query(ref(db,'messages/'+sid+'/'+cid),limitToLast(100)));
+  efDb={};meuCastigo=0;let volta=null;
+  const pararEf=onValue(query(ref(db,'ephemeral/'+me.uid+'/'+sid+'/'+cid),limitToLast(10)),v=>{efDb=v.val()||{};pintaEfemeras()},()=>{});
+  const pararCast=onValue(ref(db,'serverTimeouts/'+sid+'/'+me.uid),v=>{meuCastigo=+v.val()||0;clearTimeout(volta);if(meuCastigo>nowTs())volta=setTimeout(applyChanPerm,Math.min(meuCastigo-nowTs()+500,2e9));slowUI()},()=>{});
+  un.msg=()=>{pararMsgs();pararEf();pararCast();clearTimeout(volta);meuCastigo=0;efDb={}};
   paintCall();
 }
 
@@ -1301,6 +1306,99 @@ const msgTime=m=>keyTs(m.id)||m.ts||Date.now();
 const byKey=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
 
 /* ---------- Mensagens ---------- */
+/* ---------- Mensagens efêmeras (só uma pessoa vê) ---------- */
+let efDb={},meuCastigo=0;const efLocal={};
+const castigo=()=>cur.sid&&!cur.dm&&meuCastigo>nowTs()?meuCastigo:0;
+const canalAtual=()=>cur.sid+'/'+cur.cid;
+function linhaEfemera(m,apagar){
+  const row=el('div','m first eph'),bd=el('div','bd'),h=el('div','hd'),tx=el('div','',m.text),pe=el('small','ephpe','Só você pode ver isto. '),x=el('button','link','Ignorar mensagem');
+  h.append(el('b','',m.name),...(m.bot?[botTag()]:[]));x.type='button';x.onclick=apagar;pe.append(x);
+  bd.append(h,tx,pe);row.append(avatar(m.name,m.bot||'sistema'),bd);tw(tx);return row;
+}
+function pintaEfemeras(){
+  const box=$('msgs');box.querySelectorAll('.m.eph').forEach(e=>e.remove());
+  if(!cur.sid||cur.dm||!cur.cid)return;
+  const k=canalAtual(),base='ephemeral/'+me.uid+'/'+k+'/';
+  const todas=[...Object.entries(efDb).map(([id,m])=>[m,()=>remove(ref(db,base+id)).catch(()=>{})]),
+    ...(efLocal[k]||[]).map(m=>[m,()=>{efLocal[k]=efLocal[k].filter(v=>v!==m);pintaEfemeras()}])];
+  if(!todas.length)return;
+  $('emptyMsg')?.remove();
+  todas.sort((a,b)=>a[0].ts-b[0].ts).forEach(([m,f])=>box.append(linhaEfemera(m,f)));
+  box.scrollTop=box.scrollHeight;
+}
+const avisoLocal=(k,text)=>{(efLocal[k]=efLocal[k]||[]).push({name:'Concord',text,ts:nowTs()});if(k===canalAtual())pintaEfemeras()};
+
+/* ---------- Comandos padrão do servidor ---------- */
+const COMANDOS={
+  kick:['kick','@usuario','Expulsar usuário'],
+  ban:['ban','@usuario [apagar: 1h, 24h ou 7d]','Banir usuário'],
+  timeout:['timeout','@usuario duração (ex.: 10m, 2h, 1d; 0 tira)','Usuário de castigo'],
+  unban:['ban','@usuario','Desbanir usuário']
+};
+const TEMPO={s:1e3,m:6e4,h:36e5,d:864e5};
+const lerTempo=t=>{const r=/^(\d+)([smhd])$/i.exec(t||'');return r?+r[1]*TEMPO[r[2].toLowerCase()]:t==='0'?0:null};
+async function acharAlvo(sid,resto){
+  const membros=(srvMeta[sid]||{}).members||{},baixo=resto.toLowerCase();
+  // primeiro tenta o nome de exibição (pode ter espaços); depois o @usuario
+  const porNome=Object.entries(membros).filter(([,v])=>v.name&&(baixo+' ').startsWith('@'+v.name.toLowerCase()+' ')).sort((a,b)=>b[1].name.length-a[1].name.length);
+  const tok=resto.split(/\s+/)[0],h=cleanUser(tok);
+  if(UN_RE.test(h)){const uid=(await get(ref(db,'usernames/'+h))).val();if(uid)return {uid,nome:membros[uid]?.name||'@'+h,sobra:resto.slice(tok.length).trim()}}
+  if(porNome.length===1||(porNome.length>1&&porNome[0][1].name.length>porNome[1][1].name.length)){const [uid,v]=porNome[0];return {uid,nome:v.name,sobra:resto.slice(v.name.length+1).trim()}}
+  return null;
+}
+async function apagarRecentes(sid,uid,janelaMs){
+  const desde=nowTs()-janelaMs;let n=0;
+  for(const cid of Object.keys(chMeta[sid]||{})){
+    try{
+      const v=(await get(query(ref(db,'messages/'+sid+'/'+cid),limitToLast(100)))).val()||{};
+      for(const [id,m] of Object.entries(v))if(m.uid===uid&&!m.bot&&m.ts>=desde){await remove(ref(db,'messages/'+sid+'/'+cid+'/'+id));n++}
+    }catch(e){console.warn(e)}
+  }
+  return n;
+}
+async function rodarComando(raw){
+  const sid=cur.sid,k=canalAtual(),diz=t=>avisoLocal(k,t);
+  const [,c,resto='']=/^\/(\w+)\s*([\s\S]*)$/.exec(raw),cmd=c.toLowerCase(),perm=COMANDOS[cmd][0];
+  if(!permIn(sid,me.uid,perm))return diz('Você não tem permissão para usar /'+cmd+'.');
+  if(!resto)return diz('Use: /'+cmd+' '+COMANDOS[cmd][1]);
+  try{
+    const alvo=await acharAlvo(sid,resto);if(!alvo)return diz('Não encontrei essa pessoa. Use o @usuario dela.');
+    const {uid,nome}=alvo,[arg]=alvo.sobra.split(/\s+/),srv=srvMeta[sid];
+    if(cmd==='unban'){await set(ref(db,'serverBans/'+sid+'/'+uid),null);return diz(nome+' foi desbanido.')}
+    if(uid===me.uid)return diz('Você não pode usar isso em você mesmo.');
+    if(uid===srv.owner)return diz('Ninguém pode punir o dono do servidor.');
+    if(srv.owner!==me.uid&&['kick','ban','timeout','manage_server'].some(p=>permIn(sid,uid,p)))return diz('Só o dono pode punir outro moderador.');
+    const membro=!!srv.members?.[uid];
+    if(cmd!=='ban'&&!membro)return diz(nome+' não está no servidor.');
+    if(cmd==='timeout'){
+      const ms=lerTempo(arg);
+      if(ms===null||ms>28*TEMPO.d)return diz('Duração inválida. Exemplos: 10m, 2h, 1d (máximo 28d) ou 0 para tirar.');
+      await set(ref(db,'serverTimeouts/'+sid+'/'+uid),ms?nowTs()+ms:null);
+      return diz(ms?nome+' está de castigo por '+arg+'.':'Castigo de '+nome+' removido.');
+    }
+    const up={};
+    if(membro){up['servers/'+sid+'/members/'+uid]=null;if(!isBot(uid))up['userServers/'+uid+'/'+sid]=null}
+    if(cmd==='ban')up['serverBans/'+sid+'/'+uid]={by:me.uid,ts:serverTimestamp()};
+    const janela={'1h':TEMPO.h,'24h':TEMPO.d,'7d':7*TEMPO.d}[arg];
+    await update(ref(db),up);
+    const n=cmd==='ban'&&janela?await apagarRecentes(sid,uid,janela):0;
+    diz(nome+(cmd==='ban'?' foi banido.':' foi expulso.')+(n?' Mensagens apagadas: '+n+'.':''));
+  }catch(e){console.warn(e);diz('O banco recusou. Confira as regras e se o dono do servidor já abriu o app depois de dar o cargo.')}
+}
+// lista de comandos que aparece ao digitar "/"
+const popCmd=el('div');popCmd.id='cmdpop';popCmd.hidden=true;$('form').append(popCmd);
+function cmdPop(){
+  const v=$('msgIn').value;popCmd.innerHTML='';
+  const q=/^\/(\w*)$/.exec(v);
+  if(q&&cur.sid&&!cur.dm)for(const [n,[perm,uso,desc]] of Object.entries(COMANDOS)){
+    if(!n.startsWith(q[1].toLowerCase())||!permIn(cur.sid,me.uid,perm))continue;
+    const b=el('button');b.type='button';b.append(el('b','','/'+n+' '),el('span','',uso),el('small','',desc));
+    b.onclick=()=>{const i=$('msgIn');i.value='/'+n+' @';i.focus();cmdPop()};popCmd.append(b);
+  }
+  popCmd.hidden=!popCmd.childElementCount;
+}
+$('msgIn').addEventListener('input',cmdPop);
+
 function addMsg(m,quiet){
   msgList.push(m);if(m.uid===me.uid&&!quiet&&!cur.dm&&slowLeft()>0)slowUI();
   const box=$('msgs'),em=$('emptyMsg');if(em)em.remove();
@@ -1335,6 +1433,7 @@ function addMsg(m,quiet){
 $('form').onsubmit=async ev=>{
   ev.preventDefault();
   const inp=$('msgIn'),text=encodeEmojis(inp.value.trim());if((!text&&!pendImg)||!(cur.cid||cur.dm))return;
+  if(!pendImg&&cur.sid&&!cur.dm&&/^\/(kick|ban|unban|timeout)(\s|$)/i.test(text)){const raw=inp.value.trim();inp.value='';growIn();cmdPop();closeMen();return rodarComando(raw)}
   const wt=slowLeft();if(wt>0)return toast('Modo lento: espere '+fmtWait(wt)+' para enviar outra mensagem.');
   if(rapidNow())return rapidModal(); // o texto continua na caixa
   const att=pendImg?pendImg.file:null;
@@ -1381,7 +1480,8 @@ function slowUI(){
   clearInterval(slowTick);slowTick=null;applyChanPerm();
   if(slowLeft()>0)slowTick=setInterval(()=>{if(slowLeft()<=0){clearInterval(slowTick);slowTick=null}applyChanPerm()},1000);
 }
-const post=o=>{if(!canPost()){toast('Você não tem permissão para enviar mensagens aqui.');return Promise.reject(new Error('perm'))}
+const post=o=>{if(castigo()){toast('Você está de castigo neste servidor.');return Promise.reject(new Error('castigo'))}
+  if(!canPost()){toast('Você não tem permissão para enviar mensagens aqui.');return Promise.reject(new Error('perm'))}
   const w=slowLeft();if(w>0){toast('Modo lento: espere '+fmtWait(w)+' para enviar outra mensagem.');return Promise.reject(new Error('slow'))}
   if(rapidNow()){rapidModal();return Promise.reject(new Error('rapid'))}
   if(rapidOn())sentTimes.push(Date.now());
@@ -1997,8 +2097,10 @@ async function botOnMessage(id,sid,cid,key,m){
   try{
     if(!(await get(ref(db,'servers/'+sid+'/members/'+id))).exists())return; // o bot já saiu do servidor
     const slow=+((await get(ref(db,'channels/'+sid+'/'+cid+'/slow'))).val()||0);
+    const texto=String(cmd.reply).replace(/\{nome\}/g,m.name||'').slice(0,2000);
+    if(cmd.eph){await set(push(ref(db,'ephemeral/'+m.uid+'/'+sid+'/'+cid)),{uid:me.uid,bot:id,name:b.name||'Bot',text:texto,ts:nowTs()});return}
     if(slow>0&&!permIn(sid,me.uid,'ignore_slow'))return; // em canal com modo lento o bot fica quieto
-    await set(push(ref(db,'messages/'+sid+'/'+cid)),{uid:me.uid,bot:id,name:b.name||'Bot',text:String(cmd.reply).replace(/\{nome\}/g,m.name||'').slice(0,2000),ts:nowTs()});
+    await set(push(ref(db,'messages/'+sid+'/'+cid)),{uid:me.uid,bot:id,name:b.name||'Bot',text:texto,ts:nowTs()});
   }catch{}
 }
 
@@ -2026,9 +2128,9 @@ async function botCmdModal(id){
     <label class="lb" for="cp">Prefixo</label><input id="cp" maxlength="3" autocomplete="off" style="width:80px">
     <label class="lb" style="margin-top:16px">Comandos</label><div id="cl"></div>
     <label class="lb" style="margin-top:16px">Novo comando</label>
-    <input id="cn" maxlength="20" autocomplete="off" placeholder="nome (ex: regras)"><input id="cr" maxlength="1000" autocomplete="off" placeholder="resposta" style="margin-top:8px"><div class="err"></div></div>
+    <input id="cn" maxlength="20" autocomplete="off" placeholder="nome (ex: regras)"><input id="cr" maxlength="1000" autocomplete="off" placeholder="resposta" style="margin-top:8px"><label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="ef" style="width:auto">Só quem usou o comando vê a resposta</label><div class="err"></div></div>
     <div class="foot2"><button class="b2 lnk" id="cX">Fechar</button><button class="b2 pri" id="cAdd">Adicionar</button></div>`);
-  const cp=d.querySelector('#cp'),cl=d.querySelector('#cl'),cn=d.querySelector('#cn'),cr=d.querySelector('#cr');
+  const cp=d.querySelector('#cp'),cl=d.querySelector('#cl'),cn=d.querySelector('#cn'),cr=d.querySelector('#cr'),ef=d.querySelector('#ef');
   cp.value=prefix;
   cp.onchange=async()=>{
     const v=cp.value.trim();if(!v||/\s/.test(v)){cp.value=prefix;return say(d,'Prefixo de 1 a 3 caracteres, sem espaços.')}
@@ -2038,7 +2140,7 @@ async function botCmdModal(id){
     cl.innerHTML='';const ks=Object.keys(cmds).sort();
     if(!ks.length)cl.append(el('div','sub','Nenhum comando ainda.'));
     for(const k of ks){
-      const row=el('div','bcmd'),t=el('span','',prefix+k+'  →  '+String(cmds[k].reply||'').slice(0,60)),x=el('button','','×');x.title='Apagar comando';
+      const row=el('div','bcmd'),t=el('span','',(cmds[k].eph?'(só quem usou) ':'')+prefix+k+'  →  '+String(cmds[k].reply||'').slice(0,60)),x=el('button','','×');x.title='Apagar comando';
       x.onclick=async()=>{try{await set(ref(db,'bots/'+id+'/cmds/'+k),null);delete cmds[k];draw()}catch{say(d,'Não foi possível apagar.')}};
       row.append(t,x);cl.append(row);
     }
@@ -2047,7 +2149,7 @@ async function botCmdModal(id){
     const n=cn.value.trim().toLowerCase().replace(/^[^a-z0-9]+/,''),r=cr.value.trim();
     if(!CMD_NAME.test(n))return say(d,'Nome do comando: letras minúsculas, números, - e _ (até 20).');
     if(!r)return say(d,'Escreva a resposta do comando.');
-    try{await set(ref(db,'bots/'+id+'/cmds/'+n),{reply:r});cmds[n]={reply:r};cn.value='';cr.value='';say(d,'');draw()}catch{say(d,'Não foi possível salvar o comando.')}
+    try{const novo={reply:r,...(ef.checked?{eph:true}:{})};await set(ref(db,'bots/'+id+'/cmds/'+n),novo);cmds[n]=novo;ef.checked=false;cn.value='';cr.value='';say(d,'');draw()}catch{say(d,'Não foi possível salvar o comando.')}
   };
   d.querySelector('#cAdd').onclick=add;d.querySelector('#cX').onclick=closeModal;enter(cr,add);
   draw();showModal(d);
@@ -2176,12 +2278,12 @@ addEventListener('scroll',()=>{if(scrollX||scrollY)scrollTo(0,0)},{passive:true}
 
 /* ---------- Permissões ---------- */
 const PERMS={view:'Ver canais',manage_server:'Gerenciar servidor',manage_channels:'Gerenciar canais',manage_roles:'Gerenciar cargos',invite:'Criar convites',
-  send:'Enviar mensagens',attach:'Enviar imagens',gifs:'Enviar GIFs',polls:'Criar enquetes',audio:'Enviar mensagens de áudio',react:'Adicionar reações',manage_messages:'Gerenciar mensagens',ignore_slow:'Ignorar Modo Lento',
+  send:'Enviar mensagens',attach:'Enviar imagens',gifs:'Enviar GIFs',polls:'Criar enquetes',audio:'Enviar mensagens de áudio',react:'Adicionar reações',manage_messages:'Gerenciar mensagens',ignore_slow:'Ignorar Modo Lento',kick:'Expulsar membros',ban:'Banir membros',timeout:'Castigar membros',
   administrator:'Administrador'};
-const PDESC={view:'Permite ver os canais e ler as mensagens.',manage_server:'Permite editar nome, ícone, faixa e características do servidor.',manage_channels:'Permite criar, editar, excluir e reorganizar canais e categorias.',manage_roles:'Permite criar e editar cargos e dá-los aos membros.',invite:'Permite criar convites e enviá-los para amigos e grupos.',
+const PDESC={kick:'Permite usar /kick.',ban:'Permite usar /ban e /unban.',timeout:'Permite usar /timeout.',view:'Permite ver os canais e ler as mensagens.',manage_server:'Permite editar nome, ícone, faixa e características do servidor.',manage_channels:'Permite criar, editar, excluir e reorganizar canais e categorias.',manage_roles:'Permite criar e editar cargos e dá-los aos membros.',invite:'Permite criar convites e enviá-los para amigos e grupos.',
   send:'Permite escrever mensagens nos canais.',attach:'Permite enviar imagens, inclusive coladas.',gifs:'Permite enviar GIFs e links de GIF.',polls:'Permite criar enquetes.',audio:'Permite gravar e enviar mensagens de áudio.',react:'Permite reagir às mensagens com emojis.',manage_messages:'Permite apagar mensagens de outros membros.',ignore_slow:'Permite enviar mensagens sem esperar o intervalo do Modo Lento.',
   administrator:'Concede todas as permissões e ignora as restrições de canal. Dê só a quem for de total confiança.'};
-const PGROUPS=[['Geral do servidor',['view','manage_server','manage_channels','manage_roles','invite']],['Mensagens',['send','attach','gifs','polls','audio','react','manage_messages','ignore_slow']],['Avançado',['administrator']]];
+const PGROUPS=[['Geral do servidor',['view','manage_server','manage_channels','manage_roles','invite']],['Mensagens',['send','attach','gifs','polls','audio','react','manage_messages','ignore_slow']],['Moderação',['kick','ban','timeout']],['Avançado',['administrator']]];
 const CH_PERMS=['view','send','attach','gifs','polls','audio','react','manage_messages'];
 const DEF_EVERYONE={view:true,send:true,react:true,attach:true,gifs:true,polls:true,audio:true,invite:true}; // o que todo membro já podia fazer antes dos cargos
 const okp=p=>!cur.sid||permIn(cur.sid,me.uid,p,lastChs[cur.cid]);
@@ -2219,6 +2321,7 @@ const canPost=()=>!(cur.sid&&cur.cid&&!permIn(cur.sid,me.uid,'send',lastChs[cur.
 function applyChanPerm(){
   if(!cur.sid||!cur.cid||cur.dm)return;const inp=$('msgIn'),c=lastChs[cur.cid];if(!c)return;
   const ok=permIn(cur.sid,me.uid,'send',c),w=ok?slowLeft():0;inp.disabled=!ok;
+  const fim=castigo();if(fim){inp.disabled=!permIn(cur.sid,me.uid,'timeout')&&!permIn(cur.sid,me.uid,'kick');inp.placeholder='Você está de castigo até '+ate(fim);return}
   inp.placeholder=!ok?'Você não tem permissão para enviar mensagens neste canal':w>0?'Modo lento: espere '+fmtWait(w):'Conversar em #'+c.name+(+c.slow?' (modo lento: '+slowLabel(+c.slow)+')':'');
 }
 // as regras do banco não enxergam cargos; por isso quem tem "Ignorar Modo Lento" guarda um aviso no próprio cadastro de membro
@@ -3686,7 +3789,7 @@ function listenMsgs(q){
 }
 function redraw(){
   const box=$('msgs'),st=box.scrollTop,list=msgList;
-  msgList=[];last=null;box.innerHTML='';list.forEach(m=>addMsg(m,true));box.scrollTop=st;
+  msgList=[];last=null;box.innerHTML='';list.forEach(m=>addMsg(m,true));pintaEfemeras();box.scrollTop=st;
 }
 async function loadOwner(){
   ownerUid=null;const path=cur.dm?'dms/'+cur.dm+'/owner':(cur.sid?'servers/'+cur.sid+'/owner':null);if(!path)return;
