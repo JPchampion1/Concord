@@ -1243,3 +1243,8 @@ button>img.emoji+b{margin-left:4px}
 #form{position:relative}
 .m.eph{background:color-mix(in srgb,var(--brand) 10%,transparent)}
 .ephpe{display:block;margin-top:4px;color:var(--mut)}
+#cmdpop{max-height:320px;overflow-y:auto}
+#cmdpop button{display:flex;flex:none;align-items:center;gap:12px}
+#cmdpop .cmdic,#cmdpop .av{flex:none;width:32px;height:32px;border-radius:8px;font-size:14px}
+#cmdpop .cmdic{display:grid;place-items:center;background:#80848e;color:#111;font:800 18px sans-serif}
+#cmdpop .cmdtx{min-width:0;color:var(--txt)}
