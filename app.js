@@ -550,7 +550,10 @@ async function profileView(uid){
     else if(friendList[uid]){const b=el('button','b2 pri','Enviar mensagem');b.onclick=()=>openDm({uid,name}).catch(()=>{});act.append(b)}
     else{const b=el('button','b2 pri','Adicionar amigo');b.onclick=async()=>{
       try{const r=await requestTo(uid);b.textContent=r==='accepted'?'Amigos':'Pedido enviado';b.disabled=true}catch(e){hint.textContent=typeof e==='string'?e:'Não foi possível enviar o pedido.'}};act.append(b)}
-    foot.append(btn('Copiar ID',()=>navigator.clipboard.writeText(uid).then(()=>toast('ID copiado.')).catch(()=>prompt('Copie o ID:',uid)),'lnk'));
+    d.querySelector('.idbtn')?.remove();
+    const idb=el('button','idbtn','ID');idb.type='button';idb.title='Copiar ID';idb.setAttribute('aria-label','Copiar ID');
+    idb.onclick=()=>navigator.clipboard.writeText(uid).then(()=>toast('ID copiado.')).catch(()=>prompt('Copie o ID:',uid));
+    d.querySelector('.pbanner').append(idb);
     if(!isMe)foot.append(btn('Denunciar perfil',()=>denunciar('perfil',uid,name),'lnk'));
   };
   const edit=()=>{ // modo edição
