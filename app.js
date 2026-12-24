@@ -17,6 +17,11 @@ const auth=getAuth(app), db=getDatabase(app);
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const ICON={
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',
+  palette:'<path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.500 1.500-3s0-3 2-3H18a3 3 0 0 0 3-3c0-5-4-9-9-9z"/><path d="M7.500 11h.01M10.500 7.500h.01M15 8h.01"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  doc:'<path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/>',
   head:'<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
   headoff:'<path d="M4 15v-3a8 8 0 0 1 16 0v3M3 3l18 18"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
   chevd:'<path d="M6 9l6 6 6-6"/>',
@@ -1809,14 +1814,22 @@ function formModal(title,desc,fields,ok,fn){
   d.querySelectorAll('input').forEach(i=>enter(i,go));showModal(d);
 }
 const S=$('settings');let sTab='account';
+// as configurações abrem numa janela flutuante; clicar no fundo escuro fecha
+function janela(nav,sec,x){
+  const w=el('div','cfg-janela'+(sec.querySelector('.cfg-topo')?' conta':''));
+  w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.append(nav,sec,x);S.append(w);
+}
+let apertouFora=false;
+S.addEventListener('pointerdown',e=>apertouFora=e.target===S);
+S.addEventListener('click',e=>{if(apertouFora&&e.target===S)x_fechar()});
+const x_fechar=()=>S.querySelector('.sx')?.click(); // usa o mesmo fechar do botão X
 const btn=(t,fn,c='sec')=>{const b=el('button','b2 '+c,t);b.onclick=fn;return b};
 const sw=(on,fn)=>{const l=el('label','sw'),i=document.createElement('input');i.type='checkbox';i.checked=on;i.onchange=()=>fn(i.checked);l.append(i,el('i'));return l};
 const sRow=(label,desc,...right)=>{const r=el('div','sr'),l=el('div','lbl');l.append(el('b','',label));if(desc)l.append(el('small','',desc));r.append(l,...right);return r};
 const PAGES={
   async account(c){
     let u={};try{u=(await get(ref(db,'users/'+me.uid))).val()||{}}catch{}
-    c.append(el('h1','','Minha conta'));
-    c.append(sRow('Perfil','Foto e "Sobre mim".',btn('Editar perfil',()=>profileView(me.uid))));
+    const info=secao('Informações da conta');c.append(info);
     c.append(sRow('Tag de servidor','A tag que aparece ao lado do seu nome.',btn('Escolher',tagChooser)));
     c.append(sRow('Nome de exibição','O nome que as pessoas veem nas mensagens.',el('span','val',myName()),
       btn('Editar',()=>formModal('Nome de exibição','Pode ser diferente do seu @ e pode se repetir.',[{id:'n',label:'Nome',value:myName(),max:24}],'Salvar',async v=>{
@@ -1835,9 +1848,13 @@ const PAGES={
     c.append(sRow('E-mail',null,ev,show,btn('Editar',()=>formModal('Alterar e-mail','Enviaremos um link de confirmação para o novo endereço.',[{id:'e',label:'Novo e-mail',type:'email',max:100},{id:'p',label:'Senha atual',type:'password',max:100}],'Enviar link',async v=>{
       if(!v.e.trim())throw 'Digite o novo e-mail.';await reauth(v.p);await verifyBeforeUpdateEmail(me,v.e.trim());
       return 'Enviamos o link para o novo e-mail. Ele só muda depois que você confirmar.'}))));
+    const seg=secao('Senha e segurança');c.append(seg);
     c.append(sRow('Senha',null,btn('Editar',()=>formModal('Alterar senha','Digite sua senha atual e a nova.',[{id:'a',label:'Senha atual',type:'password',max:100},{id:'n',label:'Nova senha',type:'password',max:100},{id:'c',label:'Confirmar nova senha',type:'password',max:100}],'Alterar',async v=>{
       if(v.n.length<6)throw 'A nova senha precisa ter pelo menos 6 caracteres.';if(v.n!==v.c)throw 'As senhas não conferem.';
       await reauth(v.a);await updatePassword(me,v.n);return 'Senha alterada!'}))));
+    const st=secao('Status da conta');c.append(st,statusBox());
+    const alvo={info,seg,status:st}[ancora];ancora='';
+    if(alvo&&alvo!==info)alvo.scrollIntoView({block:'start'});
   },
   async privacy(c){
     let allow=true;try{allow=(await get(ref(db,'users/'+me.uid+'/allowRequests'))).val()!==false}catch{}
@@ -2096,14 +2113,48 @@ PAGES.conn=async c=>{
   }
   draw();
 };
+let ancora='';
+const secao=t=>el('h1','cfg-sec',t);
+const NAV=[
+  ['',[['account','Conta','user'],['privacy','Dados e privacidade','shield'],['notif','Notificações','bell']]],
+  ['Experiência',[['look','Aparência','palette'],['conn','Conexões','link']]],
+  ['Concord',[['regras','Regras','flag'],['termos','Termos de uso','doc']]]
+];
+const SUBS=[['info','Informações da conta'],['seg','Senha e segurança'],['status','Status da conta']];
 function openSettings(tab){
+  if(tab==='status'){ancora='status';tab='account'}
   if(typeof tab==='string')sTab=tab;
   S.classList.remove('hidden');S.innerHTML='';
   const nav=el('nav'),sec=el('section'),c=el('div','sc'+(sTab==='look'?' flat':'')),x=ib('sx','x');x.setAttribute('aria-label','Fechar');x.onclick=closeSettings;
-  nav.append(el('h3','','Configurações'));
-  for(const [k,n] of TABS)nav.append(btn(n,()=>openSettings(k),'sn'+(k===sTab?' on':'')));
-  nav.append(btn('Sair',()=>{closeSettings();sair()},'sn red'));
-  sec.append(c);S.append(nav,sec,x);PAGES[sTab](c);
+  const eu=el('button','cfg-eu'),txt=el('span'),ed=el('small','','Editar perfis ');eu.type='button';
+  ed.insertAdjacentHTML('beforeend',ic('pencil'));txt.append(el('b','',myName()),ed);eu.append(avatar(myName(),me.uid),txt);eu.onclick=()=>profileView(me.uid);
+  const busca=el('label','cfg-busca'),campo=el('input');campo.type='search';campo.placeholder='Buscar';campo.setAttribute('aria-label','Buscar nas configurações');
+  busca.innerHTML=ic('search');busca.append(campo);
+  nav.append(eu,busca);
+  const filtros=[];let titulo='';
+  for(const [grupo,itens] of NAV){
+    const bloco=el('div','cfg-grupo');if(grupo)bloco.append(el('h3','',grupo));
+    for(const [k,n,icone] of itens){
+      const b=btn(n,()=>openSettings(k),'sn'+(k===sTab?' on':''));b.insertAdjacentHTML('afterbegin',ic(icone));
+      const item=el('div','cfg-item');item.append(b);let palavras=n;
+      if(k===sTab)titulo=n;
+      if(k==='account'){
+        const subs=el('div','cfg-subs');palavras+=' '+SUBS.map(v=>v[1]).join(' ')+' e-mail senha nome usuário';
+        if(sTab==='account')for(const [a,r] of SUBS)subs.append(btn(r,()=>{ancora=a;openSettings('account')},'sn sub'));
+        item.append(subs);
+      }
+      bloco.append(item);filtros.push([item,palavras.toLowerCase(),bloco]);
+    }
+    nav.append(bloco);
+  }
+  campo.oninput=()=>{
+    const q=campo.value.trim().toLowerCase();
+    for(const [item,palavras] of filtros)item.hidden=!palavras.includes(q);
+    for(const [,,bloco] of filtros)bloco.hidden=filtros.every(f=>f[2]!==bloco||f[0].hidden);
+  };
+  const sair_=btn('Sair',()=>{closeSettings();sair()},'sn red');sair_.insertAdjacentHTML('afterbegin',ic('logout'));
+  nav.append(sair_);
+  sec.append(el('header','cfg-topo',titulo),c);janela(nav,sec,x);PAGES[sTab](c);
 }
 const closeSettings=()=>S.classList.add('hidden');
 $('setBtn').onclick=()=>openSettings('account');
@@ -2293,7 +2344,7 @@ function openServerSettings(sid,tab,sel,sub){
   nav.append(el('h3','',m.name));
   tabs.forEach(([k,n])=>nav.append(btn(n,()=>openServerSettings(sid,k),'sn'+(k===tab?' on':''))));
   if(own)nav.append(btn('Excluir servidor',()=>delServer(sid),'sn red'));
-  sec.append(c);S.append(nav,sec,x);
+  sec.append(c);janela(nav,sec,x);
   if(tab==='convites')srvInvites(c,sid);
   else if(tab==='bots')srvBots(c,sid);
   else if(tab==='emojis')srvEmojis(c,sid);
@@ -2759,7 +2810,6 @@ function telaBloqueio(t){
   c.append(statusBox(),btn('Sair da conta',sair,'pri'));
   t.replaceChildren(c);
 }
-TABS.push(['status','Status da conta'],['regras','Regras'],['termos','Termos de uso']);
 for(const k in DOCS)PAGES[k]=c=>c.append(DOCS[k]());
 
 function avisoTela(){
@@ -3028,7 +3078,7 @@ function chanSettings(sid,id,tab,roleSel){
     if(!await ask('Excluir #'+obj.name+'?','Excluir'))return;
     try{await set(ref(db,path),null);closeSettings()}catch{toast('Não foi possível excluir o canal.')}
   },'sn red'));
-  sec.append(c);S.append(nav,sec,x);
+  sec.append(c);janela(nav,sec,x);
 
   if(tab==='geral'){
     c.append(el('h1','','Visão geral'));
