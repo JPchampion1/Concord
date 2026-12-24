@@ -109,7 +109,8 @@ function cropImage(file,round){
         const N=ban?680:round==='sticker'?320:128,M=ban?240:N,c=document.createElement('canvas');c.width=N;c.height=M;const o=c.getContext('2d');
         if(round){o.fillStyle='#fff';o.fillRect(0,0,N,M)}
         draw(o,N/2,M/2,N/F);let out=round?c.toDataURL('image/jpeg',.85):c.toDataURL('image/png');
-        if(out.length>380000)out=c.toDataURL(round==='sticker'?'image/webp':'image/jpeg',.6); // webp mantém o fundo transparentedone(out);
+        if(out.length>380000)out=c.toDataURL(round==='sticker'?'image/webp':'image/jpeg',.6); // webp mantém o fundo transparente
+        done(out);
       };
       const tools=el('div','cpt'),acts=el('div','cpa');
       tools.append(zoom,btn('↻',()=>{rot=(rot+1)%4;paint()},'b2 sec'));tools.lastChild.title='Girar';
@@ -138,7 +139,7 @@ function shrink(file,max,q,square){
 }
 
 /* ---------- Login / registro ---------- */
-let reg=false;
+let reg=false,entrouAgora=false; // true quando a pessoa acabou de entrar pelo formulário
 const msgs={'auth/invalid-credential':'E-mail ou senha inválidos.','auth/email-already-in-use':'Esse e-mail já está em uso.','auth/weak-password':'A senha precisa ter pelo menos 6 caracteres.','auth/invalid-email':'E-mail inválido.','auth/too-many-requests':'Muitas tentativas. Tente de novo mais tarde.','auth/operation-not-allowed':'Ative o login por e-mail/senha no Firebase.'};
 const fail=e=>$('aErr').textContent=msgs[e.code]||('Erro: '+e.code);
 function mode(r){
@@ -171,7 +172,7 @@ $('authForm').onsubmit=async ev=>{
       $('meName').textContent=name;$('meAv').replaceWith(Object.assign(avatar(name,c.user.uid),{id:'meAv'}));
       try{await claimUsername(handle)}catch{}
       regBusy=false;ensureUsername(); // se o @ já existir, pede outro
-    }else await signInWithEmailAndPassword(auth,em,pw);
+    }else{entrouAgora=true;await signInWithEmailAndPassword(auth,em,pw)}
   }catch(x){regBusy=false;fail(x)}
 };
 // desliga a presença e os bots enquanto ainda há login; depois de sair, o banco recusa
@@ -2495,7 +2496,7 @@ $('form').addEventListener('submit',digParar);
   }).observe(box,{childList:true});
 }
 /* ---------- Denúncias e painel do admin ---------- */
-let souAdm=false,admUn=[],denuncias={},banidos={},jaVi=null,admAba='den';
+let souAdm=false,admUn=[],denuncias={},banidos={},jaVi=null,admAba='den',banido=null;
 const MOTIVOS=['Não gostei disso','Spam','Abuso ou assédio','Desinformação nociva ou glorificação da violência','Expondo informações pessoais de identificação','Outra coisa'];
 // clicar no motivo já envia; msg (opcional) mostra a mensagem escolhida
 function denunciar(tipo,alvo,nome,extra={},msg=null){
@@ -2566,7 +2567,7 @@ async function apagarServidor(sid){
   for(const u of Object.keys(s.members||{}))up['userServers/'+u+'/'+sid]=null;
   await update(ref(db),up);
 }
-const banir=uid=>uid===me.uid?Promise.reject(new Error('não dá pra banir a si mesmo')):set(ref(db,'banned/'+uid),{ts:serverTimestamp()});
+const banir=(uid,motivo='')=>uid===me.uid?Promise.reject(new Error('não dá pra banir a si mesmo')):set(ref(db,'banned/'+uid),{ts:serverTimestamp(),motivo}).catch(()=>set(ref(db,'banned/'+uid),{ts:serverTimestamp()}));
 const DURACOES=[['10 minutos',6e5],['1 hora',36e5],['1 dia',864e5],['7 dias',6048e5],['30 dias',2592e6]];
 let punidos={};
 const ate=t=>new Date(t).toLocaleString('pt-BR');
@@ -2580,8 +2581,11 @@ function punir(uid){
   box.append(tipo,dur,txt,perigo('Aplicar',async()=>{
     if(uid===me.uid)throw new Error('não dá pra punir a si mesmo');
     const t=tipo.value,motivo=txt.value.trim();
-    if(t==='aviso')await set(push(ref(db,'warnings/'+uid)),{text:motivo||'Siga as regras do Concord.',ts:serverTimestamp()});
-    else if(t==='ban')await banir(uid);
+    if(t==='aviso'){
+      await set(push(ref(db,'warnings/'+uid)),{text:motivo||'Siga as regras do Concord.',ts:serverTimestamp()});
+      await update(ref(db,'sanctions/'+uid),{aviso:nowTs()+AVISO_DURA,avisoMotivo:motivo});
+    }
+    else if(t==='ban')await banir(uid,motivo);
     else await update(ref(db,'sanctions/'+uid),{[t]:nowTs()+Number(dur.value),[t+'Motivo']:motivo});
   }));
   return box;
@@ -2592,7 +2596,7 @@ function painel(){
   p.querySelectorAll('.adm-t button').forEach(b=>b.classList.toggle('on',b.dataset.a===admAba));
   if(admAba==='ban'){
     const itensP=Object.keys(banidos).map(uid=>[uid,'Suspenso permanentemente',()=>set(ref(db,'banned/'+uid),null)]);
-    for(const [uid,v] of Object.entries(punidos))for(const [k,rot] of [['mute','Limitado'],['susp','Suspenso']])
+    for(const [uid,v] of Object.entries(punidos))for(const [k,rot] of [['aviso','Com aviso'],['mute','Limitado'],['susp','Suspenso']])
       if(v[k]>nowTs())itensP.push([uid,rot+' até '+ate(v[k]),()=>update(ref(db,'sanctions/'+uid),{[k]:null,[k+'Motivo']:null})]);
     for(const [uid,desc,tirar] of itensP){
       const c=el('div','adm-c'),n=el('b','',uid);
@@ -2634,9 +2638,9 @@ function abrirPainel(){
 }
 function admSelo(){const b=$('admBtn');if(!b)return;const n=Object.keys(denuncias).length;b.dataset.n=n>99?'99+':n||'';b.title='Painel do admin'+(n?` (${n})`:'')}
 function admIniciar(uid){
-  admUn.forEach(f=>f());admUn=[];souAdm=false;denuncias={};banidos={};jaVi=null;$('admBtn')?.remove();$('admPanel')?.remove();
+  admUn.forEach(f=>f());admUn=[];souAdm=false;banido=null;denuncias={};banidos={};jaVi=null;$('admBtn')?.remove();$('admPanel')?.remove();
   if(!uid)return;
-  admUn.push(onValue(ref(db,'banned/'+uid),s=>{if(s.exists()){alert('Sua conta foi banida do Concord.');signOut(auth)}},()=>{}));
+  admUn.push(onValue(ref(db,'banned/'+uid),s=>{banido=s.exists()?(s.val()||{}):null;penaTela()},()=>{}));
   admUn.push(onValue(ref(db,'admins/'+uid),s=>{
     if(s.val()!==true||souAdm)return;
     souAdm=true;
@@ -2661,23 +2665,102 @@ function admIniciar(uid){
 onAuthStateChanged(auth,u=>admIniciar(u?.uid));
 let pena={},penaUn=[],avisos={};
 const mutado=()=>pena.mute>nowTs();
+let saindo=false;
 function penaTela(){
-  let t=$('suspTela');
-  if(pena.susp>nowTs()){
-    if(!t){
-      t=el('div','telapena');t.id='suspTela';
-      const c=el('div','penacard');c.append(el('h2','','Conta suspensa'),el('p','pena-t'),el('p','pena-m'),btn('Sair da conta',()=>signOut(auth),'pri'));
-      t.append(c);document.body.append(t);
+  const nivel=nivelConta();let t=$('suspTela');
+  // punição de "em risco" para cima derruba a sessão; ao entrar de novo aparece só o status
+  if(nivel>=3&&!entrouAgora){
+    if(!saindo){
+      saindo=true;$('app').inert=$('settings').inert=true;closeSettings();closeModal();
+      sair().then(()=>{$('aErr').textContent='Você foi desconectado por uma punição. Entre de novo para ver o status da conta.'}).finally(()=>saindo=false);
     }
-    t.querySelector('.pena-t').textContent='Você poderá voltar em '+ate(pena.susp)+'.';
-    t.querySelector('.pena-m').textContent=pena.suspMotivo?'Motivo: '+pena.suspMotivo:'';
+    return;
+  }
+  if(nivel>=3){
+    const chave=JSON.stringify([nivel,pena,banido]);
+    if(!t){
+      t=el('div','telapena bloqueio');t.id='suspTela';document.body.append(t);
+      leaveCall();closeSettings();closeModal();
+    }
+    if(t.dataset.k!==chave){t.dataset.k=chave;telaBloqueio(t)}
   }else t?.remove();
+  $('app').inert=$('settings').inert=nivel>=3;
   let m=$('muteBar');
   if(mutado()){
     if(!m){m=el('div','');m.id='muteBar';$('form').append(m)}
     m.textContent='Você não pode enviar mensagens até '+ate(pena.mute)+(pena.muteMotivo?' · '+pena.muteMotivo:'');
   }else m?.remove();
 }
+/* ---------- Status da conta, regras e termos ---------- */
+const AVISO_DURA=2592e6; // um aviso deixa a conta "limitada" por 30 dias
+const NIVEIS=[
+  {curto:'Tudo certo',titulo:'Sua conta está em dia',cls:'ok',txt:'Obrigado por seguir as regras do Concord. Se algo mudar, aparece aqui.'},
+  {curto:'Limitado',titulo:'Status limitado',cls:'aviso',txt:'Você recebeu um aviso. Se quebrar as regras de novo, pode perder o acesso a funções.'},
+  {curto:'Muito limitado',titulo:'Status muito limitado',cls:'mute',txt:'Você não pode enviar mensagens. Uma nova violação pode suspender sua conta.'},
+  {curto:'Em risco',titulo:'Conta em risco',cls:'risco',txt:'Sua conta está suspensa temporariamente. Uma nova violação pode suspendê-la para sempre.'},
+  {curto:'Suspensa',titulo:'Conta suspensa permanentemente',cls:'ban',txt:'Por violações graves das regras, você não pode mais usar o Concord.'}
+];
+const nivelConta=()=>banido?4:pena.susp>nowTs()?3:mutado()?2:pena.aviso>nowTs()?1:0;
+function violacoes(){
+  const ativas=[],antigas=[];
+  if(banido)ativas.push({nome:'Suspensão permanente',motivo:banido.motivo});
+  for(const [k,nome] of [['susp','Suspensão temporária'],['mute','Limitação de mensagens'],['aviso','Aviso']]){
+    const fim=pena[k];if(!fim)continue;
+    (fim>nowTs()?ativas:antigas).push({nome,motivo:pena[k+'Motivo'],fim});
+  }
+  return {ativas,antigas};
+}
+function statusBox(){
+  const n=nivelConta(),N=NIVEIS[n],box=el('div','st-box st-'+N.cls);
+  const titulo=el('h2','',N.titulo),barra=el('ol','st-barra');
+  NIVEIS.forEach((v,i)=>{const li=el('li',i===n?'on':'');li.append(el('i','',i===n?(n===0?'✓':n===4?'✕':'!'):''),el('span','',v.curto));barra.append(li)});
+  box.append(titulo,el('p','st-txt',N.txt),barra);
+  const {ativas,antigas}=violacoes();
+  for(const [rot,lista,aberta] of [['Violações ativas',ativas,true],['Violações expiradas',antigas,false]]){
+    const d=el('details','st-viol');d.open=aberta&&lista.length>0;
+    d.append(el('summary','',rot+' ('+lista.length+')'));
+    if(!lista.length)d.append(el('p','','Nenhuma.'));
+    for(const v of lista){
+      const item=el('div','st-item');item.append(el('b','',v.nome));
+      if(v.motivo)item.append(el('span','','Motivo: '+v.motivo));
+      if(v.fim)item.append(el('small','',(v.fim>nowTs()?'Expira em ':'Expirou em ')+ate(v.fim)));
+      d.append(item);
+    }
+    box.append(d);
+  }
+  return box;
+}
+const REGRAS=[
+  ['Respeite as pessoas','Não faça assédio, ameaças, discurso de ódio nem perseguição.'],
+  ['Proteja menores','Qualquer conteúdo que sexualize ou coloque menores em risco leva a suspensão permanente.'],
+  ['Sem conteúdo violento ou chocante','Não envie imagens de violência extrema, gore ou que incentivem alguém a se machucar.'],
+  ['Privacidade','Não publique dados, fotos ou conversas de outra pessoa sem permissão.'],
+  ['Sem spam e golpes','Não faça flood, links maliciosos, roubo de conta nem se passe por outra pessoa.'],
+  ['Cumpra a lei','Não use o Concord para atividades ilegais.'],
+  ['Não burle punições','Criar outra conta para fugir de uma punição também é violação.']
+];
+const TERMOS=[
+  ['O que é o Concord','O Concord é uma paródia independente, sem ligação com o Discord.'],
+  ['Sua conta','Você é responsável pela sua senha e pelo que for feito com a sua conta.'],
+  ['Seu conteúdo','O que você envia fica guardado no banco de dados do app para funcionar. Envie apenas o que você tem direito de compartilhar.'],
+  ['Moderação','A equipe pode apagar conteúdo, avisar, limitar, suspender ou banir contas que quebrem as regras.'],
+  ['Denúncias','Mensagens, perfis e servidores denunciados podem ser analisados pelos administradores.'],
+  ['Mudanças','O app é um projeto em desenvolvimento e pode mudar, ficar fora do ar ou perder dados.']
+];
+function textoBox(titulo,itens){
+  const box=el('div','st-doc');box.append(el('h2','',titulo));
+  for(const [h,t] of itens)box.append(el('h4','',h),el('p','',t));
+  return box;
+}
+const DOCS={status:statusBox,regras:()=>textoBox('Regras da comunidade',REGRAS),termos:()=>textoBox('Termos de uso',TERMOS)};
+function telaBloqueio(t){
+  const c=el('div','penacard st-card');
+  c.append(statusBox(),btn('Sair da conta',sair,'pri'));
+  t.replaceChildren(c);
+}
+TABS.push(['status','Status da conta'],['regras','Regras'],['termos','Termos de uso']);
+for(const k in DOCS)PAGES[k]=c=>c.append(DOCS[k]());
+
 function avisoTela(){
   $('avisoTela')?.remove();
   const [id,a]=Object.entries(avisos)[0]||[];if(!id)return;
@@ -2687,7 +2770,7 @@ function avisoTela(){
 }
 onAuthStateChanged(auth,u=>{
   penaUn.forEach(f=>f());penaUn=[];pena={};avisos={};$('suspTela')?.remove();$('avisoTela')?.remove();$('muteBar')?.remove();
-  if(!u)return;
+  if(!u){entrouAgora=false;$('app').inert=$('settings').inert=false;return}
   penaUn.push(onValue(ref(db,'sanctions/'+u.uid),s=>{pena=s.val()||{};penaTela()},()=>{}));
   penaUn.push(onValue(ref(db,'warnings/'+u.uid),s=>{avisos=s.val()||{};avisoTela()},()=>{}));
   const rel=setInterval(penaTela,5000);penaUn.push(()=>clearInterval(rel)); // libera sozinho quando o prazo acaba
