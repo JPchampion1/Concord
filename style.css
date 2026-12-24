@@ -1233,3 +1233,13 @@ button>img.emoji+b{margin-left:4px}
 }
 
 .adm-t [hidden]{display:none}
+
+/* comandos e mensagens efêmeras */
+#cmdpop{position:absolute;left:8px;right:8px;bottom:100%;z-index:6;display:flex;flex-direction:column;padding:6px;border-radius:8px;background:var(--bg2);box-shadow:0 8px 24px #0006}
+#cmdpop[hidden]{display:none}
+#cmdpop button{padding:8px 10px;border:0;border-radius:6px;background:none;color:var(--txt);text-align:left;cursor:pointer}
+#cmdpop button:hover,#cmdpop button:focus-visible{background:var(--hov)}
+#cmdpop span{color:var(--mut)}#cmdpop small{display:block;color:var(--mut)}
+#form{position:relative}
+.m.eph{background:color-mix(in srgb,var(--brand) 10%,transparent)}
+.ephpe{display:block;margin-top:4px;color:var(--mut)}
