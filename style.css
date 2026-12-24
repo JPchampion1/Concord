@@ -1092,8 +1092,6 @@ button>img.emoji+b{margin-left:4px}
 #srvRep{flex:none;background:none;border:0;color:var(--mut);cursor:pointer;padding:4px;width:28px;height:28px}
 #srvRep.hidden{display:none}
 #srvRep svg{width:18px;height:18px}
-.den-i{display:block;width:100%;margin-top:10px;padding:10px;border:0;border-radius:8px;background:var(--inp);color:var(--txt);font:inherit;resize:vertical}
-.den-b{display:flex;justify-content:flex-end;margin-top:14px}
 #admBtn{position:relative;flex:none;width:48px;height:48px;margin:6px auto;border:0;border-radius:16px;background:var(--bg3);font-size:22px;cursor:pointer}
 #admBtn img.emoji{width:24px;height:24px;vertical-align:middle;pointer-events:none}
 #admBtn:not([data-n=""])::after{content:attr(data-n);position:absolute;right:-4px;bottom:-4px;min-width:18px;padding:0 4px;border-radius:9px;background:var(--err);color:#fff;font:700 12px/18px sans-serif}
@@ -1117,3 +1115,22 @@ button>img.emoji+b{margin-left:4px}
 .md>.x{z-index:3}
 .pbanner .idbtn.den{left:50px;display:grid;place-items:center}
 .pbanner .idbtn.den svg{width:16px;height:16px}
+
+/* janela de denúncia */
+.den h4{margin:12px 0 8px;font-size:12px}
+.den-m{display:flex;gap:12px;padding:12px;border:1px solid var(--hov);border-radius:8px;text-align:left}
+.den-m small{margin-left:8px;color:var(--mut)}
+.den-m>div{min-width:0}
+.den-t{overflow-wrap:anywhere;max-height:66px;overflow:hidden}
+.den-l{margin-top:16px;border-radius:12px;overflow:hidden;background:var(--bg1)}
+.den-o{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:0;border-bottom:1px solid var(--hov);background:none;color:var(--txt);font:inherit;text-align:left;cursor:pointer}
+.den-o:last-child{border-bottom:0}
+.den-o:hover{background:var(--hov)}
+.den-s{color:var(--mut);font-size:22px}
+
+/* bloqueados e ignorados */
+.m.oculta>:not(.ocb){display:none!important}
+.m.oculta.ment{background:none}
+.m .ocb{flex:none;border:0;background:none;color:var(--mut);font:italic 13px inherit;cursor:pointer;padding:2px 56px;text-align:left}
+.m:not(.oculta)[data-rel]:not([data-rel=""]){flex-wrap:wrap}
+.m:not(.oculta) .ocb{width:100%}
