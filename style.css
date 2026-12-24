@@ -1134,3 +1134,20 @@ button>img.emoji+b{margin-left:4px}
 .m .ocb{flex:none;border:0;background:none;color:var(--mut);font:italic 13px inherit;cursor:pointer;padding:2px 56px;text-align:left}
 .m:not(.oculta)[data-rel]:not([data-rel=""]){flex-wrap:wrap}
 .m:not(.oculta) .ocb{width:100%}
+.pbanner .idbtn.ico{display:grid;place-items:center}
+.pbanner .idbtn.ico svg{width:16px;height:16px}
+.pbanner .idbtn.ign{left:90px}
+.pbanner .idbtn.blq{left:130px}
+.pbanner .idbtn.on{background:var(--err)}
+.den-ok{width:120px;height:120px;margin:16px auto;display:grid;place-items:center;border-radius:50%;background:var(--brand);box-shadow:0 0 0 12px rgba(116,204,32,.18);color:#0b1a02;font-size:68px;font-weight:700;animation:den-ok .35s ease-out}
+@keyframes den-ok{from{transform:scale(.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.den-ok{animation:none}}
+.den-a{border:1px solid var(--hov);border-radius:10px;padding:0 16px;text-align:left}
+.den-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--hov)}
+.den-r:last-child{border-bottom:0}
+.den-r>div{min-width:0;overflow-wrap:anywhere}
+.den-r small{display:block;margin-top:4px;color:var(--mut)}
+.den-r img.emoji{width:1.1em;height:1.1em;vertical-align:-.2em}
+.den .den-r button{flex:none;width:auto;margin:0}
+.den .den-blq{background:#da373c;color:#fff}
+.den .den-pronto{width:100%;margin-top:16px}
