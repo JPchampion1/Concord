@@ -1231,3 +1231,5 @@ button>img.emoji+b{margin-left:4px}
   .cfg-janela{flex-direction:column;width:100%;height:100%;border:0;border-radius:0}
   #settings .sx{top:calc(8px + env(safe-area-inset-top,0px));right:10px}
 }
+
+.adm-t [hidden]{display:none}
