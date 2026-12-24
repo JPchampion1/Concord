@@ -1151,3 +1151,6 @@ button>img.emoji+b{margin-left:4px}
 .den .den-r button{flex:none;width:auto;margin:0}
 .den .den-blq{background:#da373c;color:#fff}
 .den .den-pronto{width:100%;margin-top:16px}
+#admBtn{display:grid;place-items:center;color:var(--brand)}
+#admBtn svg{width:26px;height:26px}
+#admBtn:hover{background:var(--brand);color:#0b1a02}
