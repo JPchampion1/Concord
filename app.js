@@ -1381,6 +1381,7 @@ const post=o=>{if(!canPost()){toast('Você não tem permissão para enviar mensa
   if(rapidOn())sentTimes.push(Date.now());
   const rp=replyTo;if(rp){replyTo=null;hideReply()}
   const k=cur.sid&&!cur.dm?cur.sid+'/'+cur.cid:null,slow=!!slowSec();if(k)lastSent[k]=nowTs();
+  if(mutado()||pena.susp>nowTs()){toast('Você não pode enviar mensagens agora.');return Promise.reject(new Error('limitado'))}
   const body={uid:me.uid,name:myName(),text:'',ts:nowTs(),...(rp?{rp}:{}),...o},r=push(ref(db,msgPath()));
   // com modo lento, a mensagem e o carimbo de hora do servidor vão juntos numa escrita só; as regras do banco conferem o intervalo
   const req=slow?update(ref(db),{[msgPath()+'/'+r.key]:body,['slowLast/'+k+'/'+me.uid]:serverTimestamp()}):set(r,body);
@@ -2566,17 +2567,39 @@ async function apagarServidor(sid){
   await update(ref(db),up);
 }
 const banir=uid=>uid===me.uid?Promise.reject(new Error('não dá pra banir a si mesmo')):set(ref(db,'banned/'+uid),{ts:serverTimestamp()});
+const DURACOES=[['10 minutos',6e5],['1 hora',36e5],['1 dia',864e5],['7 dias',6048e5],['30 dias',2592e6]];
+let punidos={};
+const ate=t=>new Date(t).toLocaleString('pt-BR');
+function punir(uid){
+  const box=el('div','adm-p'),tipo=el('select',''),dur=el('select',''),txt=el('input','');
+  [['aviso','Enviar aviso'],['mute','Limitar (não envia mensagens)'],['susp','Suspender temporariamente'],['ban','Suspender permanentemente']].forEach(([v,n])=>tipo.append(new Option(n,v)));
+  DURACOES.forEach(([n,v])=>dur.append(new Option(n,v)));
+  tipo.setAttribute('aria-label','Punição');dur.setAttribute('aria-label','Duração');
+  txt.maxLength=200;txt.placeholder='Texto do aviso ou motivo';
+  dur.hidden=true;tipo.onchange=()=>dur.hidden=tipo.value!=='mute'&&tipo.value!=='susp';
+  box.append(tipo,dur,txt,perigo('Aplicar',async()=>{
+    if(uid===me.uid)throw new Error('não dá pra punir a si mesmo');
+    const t=tipo.value,motivo=txt.value.trim();
+    if(t==='aviso')await set(push(ref(db,'warnings/'+uid)),{text:motivo||'Siga as regras do Concord.',ts:serverTimestamp()});
+    else if(t==='ban')await banir(uid);
+    else await update(ref(db,'sanctions/'+uid),{[t]:nowTs()+Number(dur.value),[t+'Motivo']:motivo});
+  }));
+  return box;
+}
 function painel(){
-  const p=$('admPanel');if(!p)return;
+  const p=$('admPanel');if(!p||p.querySelector('.adm-p input:focus,.adm-p select:focus'))return;
   const lista=p.querySelector('.adm-l');lista.replaceChildren();
   p.querySelectorAll('.adm-t button').forEach(b=>b.classList.toggle('on',b.dataset.a===admAba));
   if(admAba==='ban'){
-    for(const uid of Object.keys(banidos)){
+    const itensP=Object.keys(banidos).map(uid=>[uid,'Suspenso permanentemente',()=>set(ref(db,'banned/'+uid),null)]);
+    for(const [uid,v] of Object.entries(punidos))for(const [k,rot] of [['mute','Limitado'],['susp','Suspenso']])
+      if(v[k]>nowTs())itensP.push([uid,rot+' até '+ate(v[k]),()=>update(ref(db,'sanctions/'+uid),{[k]:null,[k+'Motivo']:null})]);
+    for(const [uid,desc,tirar] of itensP){
       const c=el('div','adm-c'),n=el('b','',uid);
       get(ref(db,'users/'+uid+'/name')).then(s=>{if(s.val())n.textContent=s.val()}).catch(()=>{});
-      const a=el('div','adm-a');a.append(perigo('Desbanir',()=>set(ref(db,'banned/'+uid),null)));c.append(n,a);lista.append(c);
+      const a=el('div','adm-a');a.append(perigo('Remover punição',tirar));c.append(n,el('small','',desc),a);lista.append(c);
     }
-    if(!Object.keys(banidos).length)lista.append(el('p','adm-v','Ninguém banido.'));
+    if(!itensP.length)lista.append(el('p','adm-v','Ninguém punido.'));
     return;
   }
   const itens=Object.entries(denuncias).sort((a,b)=>b[1].ts-a[1].ts);
@@ -2592,9 +2615,11 @@ function painel(){
     if(r.type==='msg')a.append(perigo('Apagar mensagem',()=>remove(ref(db,r.path))));
     if(r.type==='perfil')a.append(perigo('Limpar foto e bio',()=>update(ref(db),{['avatars/'+r.target]:null,['users/'+r.target+'/bio']:null})));
     if(r.type==='servidor')a.append(perigo('Apagar servidor',()=>apagarServidor(r.target)));
-    else a.append(perigo('Banir usuário',()=>banir(r.target)));
     a.append(perigo('Arquivar',()=>remove(ref(db,'reports/'+id))));
-    c.append(a);lista.append(c);
+    c.append(a);
+    if(r.type!=='servidor')c.append(punir(r.target));
+    else get(ref(db,'servers/'+r.target+'/owner')).then(o=>{if(o.val())c.append(el('small','','Punir o dono do servidor:'),punir(o.val()))}).catch(()=>{});
+    lista.append(c);
   }
   if(!itens.length)lista.append(el('p','adm-v','Nenhuma denúncia. Tudo em ordem.'));
 }
@@ -2602,7 +2627,7 @@ function abrirPainel(){
   if($('admPanel'))return;
   window.Notification?.permission==='default'&&Notification.requestPermission();
   const p=el('div','');p.id='admPanel';
-  p.innerHTML='<div class="adm-box" role="dialog" aria-label="Painel do admin"><header><h2>Painel do admin</h2><button type="button" class="adm-f" aria-label="Fechar">×</button></header><div class="adm-t"><button type="button" data-a="den">Denúncias</button><button type="button" data-a="ban">Banidos</button></div><div class="adm-l"></div></div>';
+  p.innerHTML='<div class="adm-box" role="dialog" aria-label="Painel do admin"><header><h2>Painel do admin</h2><button type="button" class="adm-f" aria-label="Fechar">×</button></header><div class="adm-t"><button type="button" data-a="den">Denúncias</button><button type="button" data-a="ban">Punições</button></div><div class="adm-l"></div></div>';
   p.querySelector('.adm-f').onclick=()=>p.remove();p.onclick=e=>{if(e.target===p)p.remove()};
   p.querySelectorAll('.adm-t button').forEach(b=>b.onclick=()=>{admAba=b.dataset.a;painel()});
   document.body.append(p);painel();
@@ -2629,10 +2654,44 @@ function admIniciar(uid){
       }
       jaVi=new Set(ids);admSelo();painel();
     },()=>toast('Não consegui ler as denúncias. Publique as regras novas.')));
+    admUn.push(onValue(ref(db,'sanctions'),x=>{punidos=x.val()||{};painel()},()=>{}));
     admUn.push(onValue(ref(db,'banned'),x=>{banidos=x.val()||{};painel()},()=>{}));
   },()=>{}));
 }
 onAuthStateChanged(auth,u=>admIniciar(u?.uid));
+let pena={},penaUn=[],avisos={};
+const mutado=()=>pena.mute>nowTs();
+function penaTela(){
+  let t=$('suspTela');
+  if(pena.susp>nowTs()){
+    if(!t){
+      t=el('div','telapena');t.id='suspTela';
+      const c=el('div','penacard');c.append(el('h2','','Conta suspensa'),el('p','pena-t'),el('p','pena-m'),btn('Sair da conta',()=>signOut(auth),'pri'));
+      t.append(c);document.body.append(t);
+    }
+    t.querySelector('.pena-t').textContent='Você poderá voltar em '+ate(pena.susp)+'.';
+    t.querySelector('.pena-m').textContent=pena.suspMotivo?'Motivo: '+pena.suspMotivo:'';
+  }else t?.remove();
+  let m=$('muteBar');
+  if(mutado()){
+    if(!m){m=el('div','');m.id='muteBar';$('form').append(m)}
+    m.textContent='Você não pode enviar mensagens até '+ate(pena.mute)+(pena.muteMotivo?' · '+pena.muteMotivo:'');
+  }else m?.remove();
+}
+function avisoTela(){
+  $('avisoTela')?.remove();
+  const [id,a]=Object.entries(avisos)[0]||[];if(!id)return;
+  const t=el('div','telapena'),c=el('div','penacard');t.id='avisoTela';
+  c.append(el('h2','','Você recebeu um aviso'),el('p','',a.text),btn('Entendi',()=>remove(ref(db,'warnings/'+me.uid+'/'+id)).catch(()=>t.remove()),'pri'));
+  t.append(c);document.body.append(t);
+}
+onAuthStateChanged(auth,u=>{
+  penaUn.forEach(f=>f());penaUn=[];pena={};avisos={};$('suspTela')?.remove();$('avisoTela')?.remove();$('muteBar')?.remove();
+  if(!u)return;
+  penaUn.push(onValue(ref(db,'sanctions/'+u.uid),s=>{pena=s.val()||{};penaTela()},()=>{}));
+  penaUn.push(onValue(ref(db,'warnings/'+u.uid),s=>{avisos=s.val()||{};avisoTela()},()=>{}));
+  const rel=setInterval(penaTela,5000);penaUn.push(()=>clearInterval(rel)); // libera sozinho quando o prazo acaba
+});
 
 /* ---------- Bloquear e ignorar ---------- */
 let blocos={},blocosUn=null;
