@@ -55,6 +55,7 @@ const ICON={
   ball:'<circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M2 12h20"/>',
   sticker:'<path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V9Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4M8 14s1.5 2 4 2 4-2 4-2"/>',
   flag:'<path d="M5 21V4h12l-2 4 2 4H5"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.500-3.500 7.500-8 9-4.500-1.500-8-4.500-8-9V6Z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',
   eyeoff:'<path d="M3 3l18 18M10 6a9 9 0 0 1 11 6 12 12 0 0 1-3 4M6 8a12 12 0 0 0-3 4c2 4 5 6 9 6a10 10 0 0 0 3-.5"/>',
   ban:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',
   bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
@@ -2614,7 +2615,10 @@ function admIniciar(uid){
   admUn.push(onValue(ref(db,'admins/'+uid),s=>{
     if(s.val()!==true||souAdm)return;
     souAdm=true;
-    const b=el('button','','🛡️');b.id='admBtn';b.type='button';b.onclick=abrirPainel;$('servers').after(b);tw(b);
+    const b=ib('','shield');b.id='admBtn';b.type='button';b.onclick=abrirPainel;
+    // fica DENTRO da barra; a lista é redesenhada às vezes, então o botão volta sozinho
+    const rail=$('servers'),repor=()=>{if(b.parentElement!==rail)rail.append(b);admSelo()};
+    const obs=new MutationObserver(repor);obs.observe(rail,{childList:true});repor();admUn.push(()=>obs.disconnect());
     admUn.push(onValue(ref(db,'reports'),r=>{
       denuncias=r.val()||{};const ids=Object.keys(denuncias);
       const novas=ids.filter(i=>!jaVi?.has(i)).length;
