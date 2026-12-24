@@ -54,6 +54,7 @@ const ICON={
   car:'<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
   ball:'<circle cx="12" cy="12" r="10"/><path d="M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20M2 12h20"/>',
   sticker:'<path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V9Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4M8 14s1.5 2 4 2 4-2 4-2"/>',
+  flag:'<path d="M5 21V4h12l-2 4 2 4H5"/>',
   bulb:'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
   heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>',
   flag:'<path d="M4 22V4M4 4c3-2 5-2 8 0s5 2 8 0v10c-3 2-5 2-8 0s-5-2-8 0"/>',
@@ -317,7 +318,9 @@ function syncSrv(list){
     srvUn[id]=()=>{a();b()};
   }
 }
-function srvHead(){const m=srvMeta[cur.sid];if(!m)return;$('sTitle').textContent=m.name;$('srvSet').classList.toggle('hidden',!(m.owner===me.uid||permIn(cur.sid,me.uid,'manage_server')||permIn(cur.sid,me.uid,'manage_roles')));$('invite').classList.toggle('hidden',!permIn(cur.sid,me.uid,'invite'));$('srvLeave').classList.toggle('hidden',m.owner===me.uid)}
+const srvRep=ib('hidden','flag');srvRep.id='srvRep';srvRep.title='Denunciar servidor';srvRep.setAttribute('aria-label','Denunciar servidor');
+srvRep.onclick=()=>denunciar('servidor',cur.sid,srvMeta[cur.sid]?.name);$('sname').append(srvRep);
+function srvHead(){const m=srvMeta[cur.sid];if(!m)return;$('sTitle').textContent=m.name;srvRep.classList.toggle('hidden',m.owner===me.uid);$('srvSet').classList.toggle('hidden',!(m.owner===me.uid||permIn(cur.sid,me.uid,'manage_server')||permIn(cur.sid,me.uid,'manage_roles')));$('invite').classList.toggle('hidden',!permIn(cur.sid,me.uid,'invite'));$('srvLeave').classList.toggle('hidden',m.owner===me.uid)}
 function paintSrv(b,sid,nm){
   const m=srvMeta[sid]||{};b.textContent=nm.slice(0,2).toUpperCase();b.style.backgroundImage='';
   if(m.icon)loadImg(m.icon).then(u=>{if(u&&b.isConnected){b.style.backgroundImage='url("'+u+'")';b.textContent=''}}).catch(()=>{});
@@ -547,6 +550,7 @@ async function profileView(uid){
     else if(friendList[uid]){const b=el('button','b2 pri','Enviar mensagem');b.onclick=()=>openDm({uid,name}).catch(()=>{});act.append(b)}
     else{const b=el('button','b2 pri','Adicionar amigo');b.onclick=async()=>{
       try{const r=await requestTo(uid);b.textContent=r==='accepted'?'Amigos':'Pedido enviado';b.disabled=true}catch(e){hint.textContent=typeof e==='string'?e:'Não foi possível enviar o pedido.'}};act.append(b)}
+    if(!isMe)foot.append(btn('Denunciar perfil',()=>denunciar('perfil',uid,name),'lnk'));
   };
   const edit=()=>{ // modo edição
     let photo; // undefined = sem mudança, null = remover, texto = nova foto
@@ -823,7 +827,7 @@ $('invite').onclick=inviteView;
 function goHome(){
   ['ch','mem','msg','dm'].forEach(stop);cur={sid:null,cid:null,dm:null,home:true};members={};lembrar('home');
   document.querySelectorAll('.sv').forEach(b=>b.classList.toggle('on',b.id==='homeBtn'));
-  $('sTitle').textContent='Mensagens diretas';$('invite').classList.add('hidden');$('srvSet').classList.add('hidden');$('srvLeave').classList.add('hidden');
+  $('sTitle').textContent='Mensagens diretas';srvRep.classList.add('hidden');$('invite').classList.add('hidden');$('srvSet').classList.add('hidden');$('srvLeave').classList.add('hidden');
   $('chtitle').innerHTML='';$('members').innerHTML='';$('members').classList.remove('peer');
   $('msgs').innerHTML='';$('msgIn').disabled=true;$('msgIn').placeholder='Selecione uma conversa';
   $('main').classList.remove('nochan');$('main').classList.add('friends');drawFriends();
@@ -1300,7 +1304,8 @@ function addMsg(m,quiet){
     const rx=el('div','rxs');bd.append(rx);
     const drawRx=mm=>{rx.innerHTML='';for(const [e,u] of Object.entries(mm.reactions||{})){const n=Object.keys(u||{}).length;if(!n)continue;const b=el('button',u[me.uid]?'on':'');b.type='button';b.append(document.createTextNode(e),el('b','',String(n)));b.onclick=ev=>{ev.stopPropagation();toggleRx(m,e)};rx.append(b)}tw(rx)};
     rxRefresh[m.id]=drawRx;drawRx(m);
-    if(m.uid===me.uid||(ownerUid&&ownerUid===me.uid)||(cur.sid&&permIn(cur.sid,me.uid,'manage_messages',lastChs[cur.cid]))){const db_=ib('del','trash');db_.title='Excluir';db_.onclick=e=>{e.stopPropagation();delMsg(m)};tb.append(db_)}
+    if(m.uid!==me.uid){const fl=ib('del','flag');fl.title='Denunciar';fl.onclick=e=>{e.stopPropagation();denunciarMsg(m)};tb.append(fl)}
+    if(souAdm||m.uid===me.uid||(ownerUid&&ownerUid===me.uid)||(cur.sid&&permIn(cur.sid,me.uid,'manage_messages',lastChs[cur.cid]))){const db_=ib('del','trash');db_.title='Excluir';db_.onclick=e=>{e.stopPropagation();delMsg(m)};tb.append(db_)}
     row.append(tb);
     row.onclick=e=>{if(!matchMedia('(pointer:coarse)').matches||e.target.closest('a,button,.extemb,.pic,.stk,.gifmsg,.aud,.poll,.mention,.lk,.inv,.rp'))return;document.querySelectorAll('.m.sel').forEach(x=>x!==row&&x.classList.remove('sel'));row.classList.toggle('sel')};
   }
@@ -2475,6 +2480,110 @@ $('form').addEventListener('submit',digParar);
     if(!box.querySelector('.m'))noFim=true; // trocou de conversa
   }).observe(box,{childList:true});
 }
+/* ---------- Denúncias e painel do admin ---------- */
+let souAdm=false,admUn=[],denuncias={},banidos={},jaVi=null,admAba='den';
+const MOTIVOS=['Spam','Assédio ou ofensa','Conteúdo impróprio','Golpe ou link malicioso','Se passando por outra pessoa','Outro'];
+function denunciar(tipo,alvo,nome,extra={}){
+  const d=view('<div class="pad"><h2></h2><p>A denúncia vai direto para o administrador.</p><select class="den-i"></select><textarea class="den-i" maxlength="300" rows="3" placeholder="Detalhes (opcional)"></textarea><div class="den-b"></div></div>');
+  d.querySelector('h2').textContent='Denunciar '+({perfil:'perfil',msg:'mensagem',servidor:'servidor'})[tipo];
+  const sel=d.querySelector('select'),obs=d.querySelector('textarea');
+  sel.setAttribute('aria-label','Motivo');for(const m of MOTIVOS)sel.append(new Option(m));
+  const env=btn('Enviar denúncia',async()=>{
+    env.disabled=true;
+    try{
+      await set(push(ref(db,'reports')),{type:tipo,target:alvo,name:String(nome||'').slice(0,60),by:me.uid,byName:myName().slice(0,60),reason:sel.value,obs:obs.value.trim(),ts:serverTimestamp(),...extra});
+      closeModal();toast('Denúncia enviada.');
+    }catch{env.disabled=false;toast('Não foi possível enviar a denúncia.')}
+  },'b2 pri');
+  d.querySelector('.den-b').append(env);showModal(d);
+}
+function denunciarMsg(m){
+  const extra={path:msgPath()+'/'+m.id};
+  for(const k of ['text','img','stk','gif'])if(typeof m[k]==='string')extra[k]=m[k];
+  denunciar('msg',m.uid,m.name,extra);
+}
+// botão de clicar duas vezes para confirmar
+function perigo(rotulo,acao){
+  let armado=false;
+  const b=btn(rotulo,async()=>{
+    if(!armado){armado=true;b.textContent='Confirmar?';setTimeout(()=>{armado=false;b.textContent=rotulo},3000);return}
+    b.disabled=true;
+    try{await acao();toast('Feito.')}catch(e){console.warn(e);b.disabled=false;toast('Sem permissão. Confira as regras do Firebase.')}
+  },'adm-x');
+  return b;
+}
+async function apagarServidor(sid){
+  const s=(await get(ref(db,'servers/'+sid))).val();if(!s)return;
+  const up={['servers/'+sid]:null,['channels/'+sid]:null,['messages/'+sid]:null,['access/'+sid]:null};
+  for(const u of Object.keys(s.members||{}))up['userServers/'+u+'/'+sid]=null;
+  await update(ref(db),up);
+}
+const banir=uid=>uid===me.uid?Promise.reject(new Error('não dá pra banir a si mesmo')):set(ref(db,'banned/'+uid),{ts:serverTimestamp()});
+function painel(){
+  const p=$('admPanel');if(!p)return;
+  const lista=p.querySelector('.adm-l');lista.replaceChildren();
+  p.querySelectorAll('.adm-t button').forEach(b=>b.classList.toggle('on',b.dataset.a===admAba));
+  if(admAba==='ban'){
+    for(const uid of Object.keys(banidos)){
+      const c=el('div','adm-c'),n=el('b','',uid);
+      get(ref(db,'users/'+uid+'/name')).then(s=>{if(s.val())n.textContent=s.val()}).catch(()=>{});
+      const a=el('div','adm-a');a.append(perigo('Desbanir',()=>set(ref(db,'banned/'+uid),null)));c.append(n,a);lista.append(c);
+    }
+    if(!Object.keys(banidos).length)lista.append(el('p','adm-v','Ninguém banido.'));
+    return;
+  }
+  const itens=Object.entries(denuncias).sort((a,b)=>b[1].ts-a[1].ts);
+  for(const [id,r] of itens){
+    const c=el('div','adm-c'),a=el('div','adm-a');
+    c.append(el('small','',({perfil:'Perfil',msg:'Mensagem',servidor:'Servidor'}[r.type]||r.type)+' · '+new Date(r.ts).toLocaleString('pt-BR')),
+      el('b','',r.name||r.target),el('div','','Motivo: '+r.reason));
+    if(r.obs)c.append(el('div','',r.obs));
+    if(r.text)c.append(el('blockquote','',r.text));
+    if(r.img||r.stk)c.append(stkImg(r.img||r.stk,'Imagem denunciada','adm-img'));
+    if(r.gif&&/^https:\/\//.test(r.gif)){const l=el('a','','Abrir GIF');l.href=r.gif;l.target='_blank';l.rel='noopener noreferrer';c.append(l)}
+    c.append(el('small','','Denunciado por '+(r.byName||r.by)));
+    if(r.type==='msg')a.append(perigo('Apagar mensagem',()=>remove(ref(db,r.path))));
+    if(r.type==='perfil')a.append(perigo('Limpar foto e bio',()=>update(ref(db),{['avatars/'+r.target]:null,['users/'+r.target+'/bio']:null})));
+    if(r.type==='servidor')a.append(perigo('Apagar servidor',()=>apagarServidor(r.target)));
+    else a.append(perigo('Banir usuário',()=>banir(r.target)));
+    a.append(perigo('Arquivar',()=>remove(ref(db,'reports/'+id))));
+    c.append(a);lista.append(c);
+  }
+  if(!itens.length)lista.append(el('p','adm-v','Nenhuma denúncia. Tudo em ordem.'));
+}
+function abrirPainel(){
+  if($('admPanel'))return;
+  window.Notification?.permission==='default'&&Notification.requestPermission();
+  const p=el('div','');p.id='admPanel';
+  p.innerHTML='<div class="adm-box" role="dialog" aria-label="Painel do admin"><header><h2>Painel do admin</h2><button type="button" class="adm-f" aria-label="Fechar">×</button></header><div class="adm-t"><button type="button" data-a="den">Denúncias</button><button type="button" data-a="ban">Banidos</button></div><div class="adm-l"></div></div>';
+  p.querySelector('.adm-f').onclick=()=>p.remove();p.onclick=e=>{if(e.target===p)p.remove()};
+  p.querySelectorAll('.adm-t button').forEach(b=>b.onclick=()=>{admAba=b.dataset.a;painel()});
+  document.body.append(p);painel();
+}
+function admSelo(){const b=$('admBtn');if(!b)return;const n=Object.keys(denuncias).length;b.dataset.n=n>99?'99+':n||'';b.title='Painel do admin'+(n?` (${n})`:'')}
+function admIniciar(uid){
+  admUn.forEach(f=>f());admUn=[];souAdm=false;denuncias={};banidos={};jaVi=null;$('admBtn')?.remove();$('admPanel')?.remove();
+  if(!uid)return;
+  admUn.push(onValue(ref(db,'banned/'+uid),s=>{if(s.exists()){alert('Sua conta foi banida do Concord.');signOut(auth)}},()=>{}));
+  admUn.push(onValue(ref(db,'admins/'+uid),s=>{
+    if(s.val()!==true||souAdm)return;
+    souAdm=true;
+    const b=el('button','','🛡️');b.id='admBtn';b.type='button';b.onclick=abrirPainel;$('servers').after(b);tw(b);
+    admUn.push(onValue(ref(db,'reports'),r=>{
+      denuncias=r.val()||{};const ids=Object.keys(denuncias);
+      const novas=ids.filter(i=>!jaVi?.has(i)).length;
+      if(novas){
+        const txt=jaVi?'Nova denúncia recebida.':novas===1?'Há 1 denúncia pendente.':`Há ${novas} denúncias pendentes.`;
+        toast(txt);
+        if(window.Notification?.permission==='granted')try{new Notification('Concord',{body:txt,icon:'assets/favicon.png'})}catch{}
+      }
+      jaVi=new Set(ids);admSelo();painel();
+    },()=>toast('Não consegui ler as denúncias. Publique as regras novas.')));
+    admUn.push(onValue(ref(db,'banned'),x=>{banidos=x.val()||{};painel()},()=>{}));
+  },()=>{}));
+}
+onAuthStateChanged(auth,u=>admIniciar(u?.uid));
+
 const PAL=['#1abc9c','#2ecc71','#3498db','#9b59b6','#e91e63','#f1c40f','#e67e22','#e74c3c','#95a5a6','#607d8b','#11806a','#1f8b4c','#206694','#71368a','#ad1457','#c27c0e','#a84300','#992d22','#979c9f','#546e7a'];
 // seletor de cor próprio (sem a janela genérica do sistema)
 const clamp01=x=>Math.min(1,Math.max(0,x));
