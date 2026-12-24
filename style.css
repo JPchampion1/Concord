@@ -1163,3 +1163,23 @@ button>img.emoji+b{margin-left:4px}
 .telapena{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.85)}
 .penacard{width:min(420px,100%);padding:24px;border-radius:12px;background:var(--bg2);color:var(--txt);text-align:center;overflow-wrap:anywhere}
 #muteBar{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:0 16px;background:var(--bg3);color:var(--mut);font-size:14px;text-align:center}
+
+/* status da conta */
+.st-ok{--st:#3ba55d}.st-aviso{--st:#f0b232}.st-mute{--st:#f57c1f}.st-risco{--st:#f23f43}.st-ban{--st:#80848e}
+.st-box{text-align:center}
+.st-box h2{margin:0 0 6px;color:var(--st)}
+.st-txt{color:var(--mut)}
+.st-barra{display:flex;margin:20px 0;padding:0;list-style:none}
+.st-barra li{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--mut)}
+.st-barra li+li::before{content:'';position:absolute;top:11px;right:calc(50% + 14px);width:calc(100% - 28px);height:2px;background:var(--mut);opacity:.35}
+.st-barra i{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;font:700 13px sans-serif;background:var(--inp);color:#111}
+.st-barra li.on{color:var(--st);font-weight:700}
+.st-barra li.on i{background:var(--st)}
+.st-viol{margin-top:8px;padding:12px;border-radius:8px;background:var(--inp);text-align:left}
+.st-viol summary{cursor:pointer;font-weight:600}
+.st-item{display:flex;flex-direction:column;gap:2px;margin-top:8px;padding:8px 10px;border-left:3px solid var(--mut)}
+.st-item small{color:var(--mut)}
+.st-doc{text-align:left}.st-doc h4{margin:14px 0 2px}.st-doc p{margin:0;color:var(--mut)}
+.telapena.bloqueio{background:#111214}
+.st-card{width:min(520px,100%);max-height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.st-card>*{flex:none}
