@@ -1715,7 +1715,7 @@ function fillTag(n){
   if(!g||!g.t||!tagMem[sid+'/'+uid])return;
   n.append(tagSym(g.e),el('span','',String(g.t).slice(0,4)));
   n.title=(srvMeta[sid]||{}).name||'Tag de servidor';tw(n);
-  n.style.cursor='pointer';n.onclick=e=>{e.stopPropagation();srvCard(sid)};
+  n.style.cursor='pointer';n.onclick=e=>{e.stopPropagation();srvCard(sid,n)};
 }
 function paintTags(){document.querySelectorAll('.stag[data-tag-uid]').forEach(fillTag)}
 function loadTag(sid,uid){
@@ -2622,29 +2622,74 @@ async function srvDaImg(id){
 }
 // m = null mostra o cartão de servidor privado
 function cartaoSrv(sid,m){
-  const c=el('div','scard'),ico=el('div','sci','?');
-  let titulo='Servidor privado',texto='O servidor limitou quem pode ver este Perfil.';
-  if(m){
-    const n=Object.keys(m.members||{}).length;
-    titulo=m.name;texto=n+(n===1?' membro':' membros')+(m.members?.[me.uid]?' · você está nele':'');
-    ico.textContent=(m.name||'?').slice(0,2);
-    if(m.icon)loadImg(m.icon).then(v=>{if(v){const i=new Image();i.src=v;i.alt='';ico.replaceChildren(i)}}).catch(()=>{});
-  }
-  const corpo=el('div','scorpo');corpo.append(ico,el('h3','',titulo),el('p','',texto));
-  c.append(el('div','sfaixa'),corpo);return c;
+  const c=el('div','scard'),ico=el('div','sci','?'),faixa=el('div','sfaixa'),corpo=el('div','scorpo'),h=el('h3','','Servidor privado');
+  corpo.append(ico,h);
+  if(!m){corpo.append(el('p','','O servidor limitou quem pode ver este Perfil.'));c.append(faixa,corpo);return c}
+  faixa.style.background=bnrBg(m.banner||0);
+  ico.textContent=(m.name||'?').slice(0,2).toUpperCase();
+  if(m.icon)loadImg(m.icon).then(v=>{if(v){const i=new Image();i.src=v;i.alt='';ico.replaceChildren(i)}}).catch(()=>{});
+  h.textContent=m.name||'Servidor';
+  if(m.tag?.t){const t=el('span','stag');t.append(tagSym(m.tag.e),el('span','',String(m.tag.t).slice(0,4)));h.append(' ',t)}
+  const mem=Object.keys(m.members||{}),on=mem.filter(u=>stOf(pres[u])!=='offline').length,stats=el('div','sstats');
+  stats.append(el('span','son',on+' online'),el('span','stot',mem.length+(mem.length===1?' membro':' membros')));
+  corpo.append(stats,el('p','','Desde '+new Date(sidTime(sid)).toLocaleDateString('pt-BR',{month:'short',year:'numeric'})));
+  if(m.desc)corpo.append(el('p','sdesc',String(m.desc).slice(0,200)));
+  const traits=(Array.isArray(m.traits)?m.traits:[]).filter(t=>t&&t.t);
+  if(traits.length){const ch=el('div','chips');traits.slice(0,5).forEach(t=>ch.append(el('span','',(t.e||'😊')+' '+t.t)));corpo.append(ch)}
+  c.append(faixa,corpo);return c;
 }
-async function srvCard(sid){
-  let m=null;try{if(sid)m=(await get(ref(db,'servers/'+sid))).val()}catch{}
-  const dentro=!!(m&&m.members&&m.members[me.uid]),ver=m&&(dentro||m.public===true);
-  const d=view('<div class="pad srvcard"></div>'),box=d.querySelector('.srvcard');
-  box.append(cartaoSrv(sid,ver?m:null));
-  if(dentro)box.append(btn('Ir para o servidor',()=>{closeModal();pickServer(sid,m.name)},'b2 pri'));
-  showModal(d);
+// cartão flutuante que abre ao lado de uma tag, emoji ou figurinha
+let popSrv=null,popVez=0;
+function fecharPopSrv(){popVez++;popSrv?.remove();popSrv=null}
+document.addEventListener('pointerdown',e=>{if(popSrv&&!popSrv.contains(e.target))fecharPopSrv()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&popSrv){e.stopPropagation();fecharPopSrv()}},true);
+window.addEventListener('resize',fecharPopSrv);
+async function srvCard(sid,alvo,img){
+  fecharPopSrv();const vez=popVez,r=alvo.getBoundingClientRect();
+  let m=null,convite=null;
+  try{if(sid)m=(await get(ref(db,'servers/'+sid))).val()}catch{}
+  const dentro=!!m?.members?.[me.uid],ver=m&&(dentro||m.public===true);
+  if(ver&&!dentro&&m.pubInv){try{if((await get(ref(db,'invites/'+m.pubInv+'/sid'))).val()===sid)convite=m.pubInv}catch{}}
+  if(vez!==popVez)return;
+  const p=el('div','srvpop');p.setAttribute('role','dialog');
+  const card=cartaoSrv(sid,ver?m:null),corpo=card.querySelector('.scorpo');p.append(card);
+  if(img){
+    const linha=el('div','simg'),i=img.cloneNode();i.removeAttribute('data-img');i.className='';
+    linha.append(i,el('span','',(img.classList.contains('stk')?'Figurinha ':'Emoji ')+img.alt));corpo.append(linha);
+  }
+  if(dentro)corpo.append(btn('Ir para o servidor',()=>{fecharPopSrv();closeModal();pickServer(sid,m.name)},'b2 sjoin'));
+  else if(convite){
+    const b=btn('Juntar-se',async()=>{
+      b.disabled=true;
+      try{await joinServer(sid,{code:convite});fecharPopSrv();closeModal();pickServer(sid,m.name)}
+      catch(e){console.warn(e);b.disabled=false;if(e!=='ban')toast('Não foi possível entrar no servidor.')}
+    },'b2 sjoin');corpo.append(b);
+  }else if(ver)corpo.append(el('p','','Para entrar, peça um convite.'));
+  document.body.append(p);popSrv=p;tw(p);
+  const posicionar=()=>{
+    const w=p.offsetWidth,h=p.offsetHeight;
+    let x=r.right+8;if(x+w>innerWidth-8)x=r.left-w-8;
+    p.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px';
+    p.style.top=Math.max(8,Math.min(r.top-40,innerHeight-h-8))+'px';
+  };
+  posicionar();
+}
+// convite usado pelo botão "Juntar-se" dos servidores com perfil público
+async function convitePublico(sid,publico){
+  const atual=(await get(ref(db,'servers/'+sid+'/pubInv'))).val();
+  if(!publico){
+    if(atual){await set(ref(db,'servers/'+sid+'/pubInv'),null);await remove(ref(db,'invites/'+atual)).catch(()=>{})}
+    return;
+  }
+  if(atual&&(await get(ref(db,'invites/'+atual+'/sid'))).val()===sid)return;
+  const code=push(ref(db,'invites')).key;
+  await set(ref(db,'invites/'+code),{sid,by:me.uid,ts:serverTimestamp()});
+  await set(ref(db,'servers/'+sid+'/pubInv'),code);
 }
 document.addEventListener('click',e=>{
   const i=e.target.closest?.('.m .cemo[data-img], .m .stk[data-img]');if(!i)return;
   e.preventDefault();e.stopPropagation();
-  srvDaImg(i.dataset.img).then(srvCard).catch(()=>srvCard(null));
+  srvDaImg(i.dataset.img).then(sid=>srvCard(sid,i,i)).catch(()=>srvCard(null,i,i));
 },true);
 /* ---------- "Fulano está digitando" ---------- */
 let digPath=null,digUn=null,digQuem={},digMeu=null,digUlt=0;
@@ -3317,12 +3362,13 @@ async function delServer(sid){
 }
 function srvProfile(c,sid,aba){
   const m=srvMeta[sid];
-  const saved={name:m.name,icon:m.icon||null,banner:m.banner||0,traits:(Array.isArray(m.traits)?m.traits:[]).filter(Boolean).slice(0,5).map(t=>({e:t.e||'😊',t:t.t||''})),tag:{t:(m.tag&&m.tag.t)||'',e:pxKey(m.tag&&m.tag.e)}};
+  const saved={name:m.name,icon:m.icon||null,banner:m.banner||0,desc:m.desc||'',traits:(Array.isArray(m.traits)?m.traits:[]).filter(Boolean).slice(0,5).map(t=>({e:t.e||'😊',t:t.t||''})),tag:{t:(m.tag&&m.tag.t)||'',e:pxKey(m.tag&&m.tag.e)}};
   while(saved.traits.length<5)saved.traits.push({e:'😊',t:''});
   const d=JSON.parse(JSON.stringify(saved));let iconUrl=null,iconFile=null;
   const wrap=el('div','sp'),left=el('div'),pv=el('div','pv');
   left.innerHTML=`<h2>Perfil do servidor</h2><div class="sub">Personalize como seu servidor aparece em links de convite e para os membros.</div>
     <div class="blk"><h4>Nome</h4><input class="nm" maxlength="32" autocomplete="off"></div>
+    <div class="blk"><h4>Descrição</h4><textarea class="ds" rows="3" maxlength="200" placeholder="Conte sobre o seu servidor" style="width:100%;resize:vertical"></textarea></div>
     <div class="blk"><h4>Ícone</h4><div class="sub" style="margin-bottom:12px">Recomendamos uma imagem de, pelo menos, 512x512.</div><div class="btns"></div></div>
     <div class="blk"><h4>Faixa</h4><div class="bnr"></div></div>
     <div class="blk"><h4>Características</h4><div class="sub" style="margin-bottom:12px">Adicione até 5 características para mostrar os interesses e a personalidade do seu servidor.</div><div class="trs"></div></div>
@@ -3335,9 +3381,10 @@ function srvProfile(c,sid,aba){
     const prev=el('div');
     const pinta=()=>prev.replaceChildren(cartaoSrv(sid,ck.checked?null:srvMeta[sid]));
     pinta();blk.append(txt,prev);left.append(blk);
+    if(m.public===true)convitePublico(sid,true).catch(e=>console.warn(e));
     ck.onchange=async()=>{
       pinta();
-      try{await set(ref(db,'servers/'+sid+'/public'),!ck.checked)}
+      try{await set(ref(db,'servers/'+sid+'/public'),!ck.checked);await convitePublico(sid,!ck.checked).catch(e=>{console.warn(e);toast('O botão Juntar-se precisa das regras novas no Firebase.')})}
       catch{ck.checked=!ck.checked;pinta();toast('Não foi possível mudar a privacidade.')}
     };
   }
@@ -3353,6 +3400,7 @@ function srvProfile(c,sid,aba){
     pv.querySelector('.since').textContent='Desde '+new Date(sidTime(sid)).toLocaleDateString('pt-BR',{month:'short',year:'numeric'});
     const ch=pv.querySelector('.chips');d.traits.filter(t=>t.t.trim()).forEach(t=>ch.append(el('span','',t.e+' '+t.t.trim())));
   };
+  const ds=left.querySelector('.ds');ds.value=d.desc;ds.oninput=()=>{d.desc=ds.value;dirty()};
   const nm=left.querySelector('.nm');nm.value=d.name;nm.oninput=()=>{d.name=nm.value;pvDraw();dirty()};
   const file=document.createElement('input');file.type='file';file.accept='image/*';
   file.onchange=()=>{const f=file.files[0];file.value='';if(!f||!f.type.startsWith('image/'))return;iconFile=f;iconUrl=URL.createObjectURL(f);pvDraw();dirty()};
@@ -3401,7 +3449,7 @@ function srvProfile(c,sid,aba){
         icon=push(ref(db,'images')).key;await set(ref(db,'images/'+icon),r.url);imgCache[icon]=r.url;
       }
       const traits=d.traits.filter(t=>t.t.trim()).map(t=>({e:(t.e||'😊').slice(0,4),t:t.t.trim().slice(0,24)}));
-      await update(ref(db,'servers/'+sid),{name:name.slice(0,32),icon:icon||null,banner:d.banner,traits:traits.length?traits:null,tag:d.tag.t?{t:d.tag.t,e:d.tag.e}:null});
+      await update(ref(db,'servers/'+sid),{name:name.slice(0,32),icon:icon||null,banner:d.banner,desc:d.desc.trim().slice(0,200)||null,traits:traits.length?traits:null,tag:d.tag.t?{t:d.tag.t,e:d.tag.e}:null});
       toast('Alterações salvas.');openServerSettings(sid,aba);
     }catch(e){console.error('[srvProfile] erro ao salvar:',e);
       const perm=e&&(e.code==='PERMISSION_DENIED'||/permission[_ ]denied/i.test(e.message||''));
