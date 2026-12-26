@@ -1592,7 +1592,8 @@ async function sendAudio(f,text){
       a.onloadedmetadata=()=>fim(a.duration);a.onerror=()=>fim(1);a.src=local});
     const id=push(ref(db,'images')).key;await set(ref(db,'images/'+id),url);
     if(destino!==msgPath())return toast('Você mudou de conversa, o áudio não foi enviado.');
-    await post({aud:id,adur:dur,an:f.name.slice(0,80),...(text?{text,...mentionData(text)}:{})});
+    const onda=await f.arrayBuffer().then(analisarAudio).catch(()=>null);
+    await post({aud:id,adur:onda?.dur||dur,...(onda?.awv?{awv:onda.awv}:{}),an:f.name.slice(0,80),...(text?{text,...mentionData(text)}:{})});
   }catch(e){console.warn(e);toast('Não foi possível enviar o áudio. Confira se publicou as regras novas.')}
 }
 // arrastar arquivo para o chat
@@ -3806,6 +3807,18 @@ async function baixarAudio(m){
     document.body.append(a);a.click();a.remove();
   }catch(e){console.warn(e);toast('Não foi possível baixar o áudio.')}
 }
+// lê o som do arquivo para desenhar os tracinhos (e saber a duração certa)
+async function analisarAudio(buffer){
+  const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();
+  try{
+    const som=await ctx.decodeAudioData(buffer),dados=som.getChannelData(0),passo=Math.max(1,Math.floor(dados.length/400)),niveis=[];
+    for(let i=0;i<dados.length;i+=passo){
+      let soma=0,n=0;for(let j=i;j<Math.min(i+passo,dados.length);j+=8){soma+=dados[j]*dados[j];n++}
+      niveis.push(Math.sqrt(soma/(n||1)));
+    }
+    return {dur:Math.max(1,Math.round(som.duration)),awv:waveOf(niveis)};
+  }finally{ctx.close().catch(()=>{})}
+}
 function audBox(m){
   const b=el('div','aud'),p=ib('ap','play'),bar=el('div','wv'),t=el('span','at2',fmtT(m.adur||0));
   const wv=String(m.awv||'').split(',').map(Number);
@@ -3821,6 +3834,9 @@ function audBox(m){
       if(!a){
         const s=await get(ref(db,'images/'+m.aud));if(!s.exists())return;
         a=new Audio(s.val());
+        if(!m.awv)fetch(s.val()).then(r=>r.arrayBuffer()).then(analisarAudio).then(o=>{ // áudios enviados antes, sem onda salva
+          m.awv=o.awv;m.adur=o.dur;o.awv.split(',').forEach((v,i)=>{if(bar.children[i])bar.children[i].style.height=Math.max(10,+v)+'%'});
+        }).catch(()=>{});
         a.ontimeupdate=()=>{paint(a.currentTime/total());t.textContent=fmtT(a.currentTime)};
         a.onended=reset;a.onpause=()=>{if(!a.ended)p.innerHTML=ic('play')};
       }
