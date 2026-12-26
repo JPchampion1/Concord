@@ -1290,3 +1290,11 @@ button.te{cursor:pointer}
 .tr button.te{border:0;background:none;color:var(--txt);padding:0}.tr button.te img{width:20px;height:20px;vertical-align:middle}
 
 .privprev{transition:filter .2s,opacity .2s}.privprev.off{filter:brightness(.55);opacity:.6}
+
+/* anexos: arrastar, áudio e baixar */
+#main.soltar{position:relative}
+#main.soltar::after{content:'Solte o arquivo para enviar';position:absolute;inset:8px;z-index:8;display:grid;place-items:center;border:2px dashed var(--brand);border-radius:12px;background:#000c;color:#fff;font-weight:700;pointer-events:none}
+#attbar .anome{display:block;max-width:240px;padding:4px 16px 4px 4px;overflow-wrap:anywhere}
+.aud.arq{flex-wrap:wrap;border-radius:12px}.aud.arq .anome{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aud .adl{flex:none;width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--mut);cursor:pointer}
+.aud .adl:hover{color:var(--txt)}.aud .adl .i{width:18px;height:18px}
