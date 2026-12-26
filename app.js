@@ -17,6 +17,7 @@ const auth=getAuth(app), db=getDatabase(app);
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const ICON={
+  download:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',
   palette:'<path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.500 1.500-3s0-3 2-3H18a3 3 0 0 0 3-3c0-5-4-9-9-9z"/><path d="M7.500 11h.01M10.500 7.500h.01M15 8h.01"/>',
@@ -1170,26 +1171,28 @@ function embInfo(link,host){
 const prevMem={};let prevPausa=false;
 function prevDados(link){
   return prevMem[link]||=(async()=>{
-    let guardado={};try{guardado=JSON.parse(localStorage.getItem('cc_links')||'{}')}catch{}
+    let guardado={};try{guardado=JSON.parse(localStorage.getItem('cc_links2')||'{}')}catch{}
     if(guardado[link])return guardado[link];
     if(prevPausa)return null;
     const r=await fetch('https://api.microlink.io/?url='+encodeURIComponent(link));
     if(r.status===429){prevPausa=true;return null}
     const j=await r.json();if(j.status!=='success')return null;
-    const d=j.data||{},v={site:d.publisher||'',titulo:d.title||'',desc:d.description||'',img:d.image?.url||d.logo?.url||''};
-    try{guardado=JSON.parse(localStorage.getItem('cc_links')||'{}');guardado[link]=v;
-      localStorage.setItem('cc_links',JSON.stringify(Object.fromEntries(Object.entries(guardado).slice(-150))))}catch{}
+    const d=j.data||{},v={site:d.publisher||'',titulo:d.title||'',desc:d.description||'',img:d.image?.type==='svg'?'':d.image?.url||''}; // sem imagem de verdade, não usa logo nem desenho de "sem imagem"
+    try{guardado=JSON.parse(localStorage.getItem('cc_links2')||'{}');guardado[link]=v;
+      localStorage.setItem('cc_links2',JSON.stringify(Object.fromEntries(Object.entries(guardado).slice(-150))))}catch{}
     return v;
   })().catch(()=>null);
 }
+// endereços típicos do desenho que os sites devolvem quando não têm imagem
+const semImagem=u=>!/^https:\/\//.test(u)||/\.svg(\?|$)|no[-_]?(image|img|photo|thumb|preview)|image[-_]?not[-_]?(found|available)|placeholder|missing[-_]?image|broken[-_]?image/i.test(u);
 function linkCard(link){
   const box=el('div','extemb linkcard');box.hidden=true;
   prevDados(link).then(v=>{
-    if(!v||!(v.titulo||v.img))return;
+    if(!v||!(v.titulo||(v.img&&!semImagem(v.img))))return;
     const a=el('a','lct',String(v.titulo||link).slice(0,200));a.href=link;a.target='_blank';a.rel='noopener noreferrer';
     box.append(el('div','lcs',String(v.site).slice(0,60)),a);
     if(v.desc)box.append(el('div','lcd',String(v.desc).slice(0,300)));
-    if(/^https:\/\//.test(v.img)){const i=new Image();i.alt='';i.referrerPolicy='no-referrer';i.onerror=()=>i.remove();i.onclick=()=>lightbox(v.img);i.src=v.img;box.append(i)}
+    if(!semImagem(v.img)){const i=new Image();i.alt='';i.referrerPolicy='no-referrer';i.onerror=()=>{i.remove();if(!v.titulo)box.hidden=true};i.onload=()=>{if(i.naturalWidth<32||i.naturalHeight<32)i.remove()};i.onclick=()=>lightbox(v.img);i.src=v.img;box.append(i)}
     box.hidden=false;
   });
   return box;
@@ -1213,6 +1216,7 @@ function embBoxes(text){
     }else{
       const i=document.createElement(v.tipo);
       if(v.tipo!=='img'){i.controls=true;i.preload='metadata'}else{i.alt='Imagem do link';i.loading='lazy';i.referrerPolicy='no-referrer';i.onclick=()=>lightbox(v.src)}
+      if(v.tipo==='img'){box.hidden=semImagem(v.src);i.onerror=()=>box.remove()} // link de imagem que não carrega some
       i.src=v.src;box.append(i);
     }
     return box;
@@ -1481,10 +1485,10 @@ $('form').onsubmit=async ev=>{
   if(!pendImg&&cur.sid&&!cur.dm&&/^\/(kick|ban|unban|timeout)(\s|$)/i.test(text)){const raw=inp.value.trim();inp.value='';growIn();cmdPop();closeMen();return rodarComando(raw)}
   const wt=slowLeft();if(wt>0)return toast('Modo lento: espere '+fmtWait(wt)+' para enviar outra mensagem.');
   if(rapidNow())return rapidModal(); // o texto continua na caixa
-  const att=pendImg?pendImg.file:null;
+  const att=pendImg?pendImg.file:null,ehAudio=pendImg?.audio;
   inp.value='';clearPend();growIn();
   closeMen();if(matchMedia('(pointer:coarse)').matches)inp.focus();
-  if(att)return sendImage(att,text.slice(0,2000));
+  if(att)return (ehAudio?sendAudio:sendImage)(att,text.slice(0,2000));
   if(okp('gifs')&&/^https:\/\/[^\s]+\.(?:gif|webp)(?:\?[^\s]*)?$/i.test(text))return post({gif:text}).catch(()=>toast('Não foi possível enviar o GIF.'));
   await post({text:text.slice(0,2000),...mentionData(text.slice(0,2000))});
 };
@@ -1559,25 +1563,57 @@ function lightbox(src){
   ov.innerHTML='';const i=new Image();i.src=src;i.className='lbimg';i.onclick=closeModal;
   ov.append(i);ov.classList.remove('hidden');
 }
-const pickImg=document.createElement('input');pickImg.type='file';pickImg.accept='image/*';
+const pickImg=document.createElement('input');pickImg.type='file';pickImg.accept='image/*,audio/*,video/*';
 pickImg.onchange=()=>{stageImage(pickImg.files[0]);pickImg.value=''};
-// imagem escolhida/colada fica numa prévia acima da caixa de texto até enviar
+// imagem ou áudio escolhido, colado ou arrastado fica numa prévia acima da caixa de texto até enviar
+const AUDIO_MAX=2e6; // 2 MB
+const AUDIO_EXT={mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',m4a:'audio/mp4',aac:'audio/aac',flac:'audio/flac',opus:'audio/ogg'};
 function stageImage(f){
-  if(!f||!f.type.startsWith('image/')||!(cur.cid||cur.dm))return;
-  if(!okp('attach'))return toast('Você não tem permissão para enviar imagens aqui.');
-  clearPend();pendImg={file:f,url:URL.createObjectURL(f)};
-  const bar=$('attbar');bar.querySelector('img').src=pendImg.url;bar.classList.add('on');
+  if(!f||!(cur.cid||cur.dm))return;
+  if($('msgIn').disabled)return toast('Você não pode enviar mensagens aqui.');
+  const ext=(f.name.split('.').pop()||'').toLowerCase();
+  const audio=f.type.startsWith('audio/')||(!f.type&&!!AUDIO_EXT[ext]);
+  if(!audio&&(f.type.startsWith('video/')||/^(mp4|mov|avi|mkv|webm)$/.test(ext)))return toast('Não tem como enviar vídeo no Concord.');
+  if(!audio&&!f.type.startsWith('image/'))return toast('Só dá para enviar imagem ou áudio.');
+  if(!okp('attach'))return toast('Você não tem permissão para enviar arquivos aqui.');
+  if(audio&&f.size>AUDIO_MAX)return toast('Áudio muito grande. O limite é 2 MB.');
+  clearPend();pendImg={file:f,url:URL.createObjectURL(f),audio};
+  const bar=$('attbar'),img=bar.querySelector('img'),nome=el('span','anome',audio?'🎵 '+f.name:'');
+  img.hidden=audio;if(!audio)img.src=pendImg.url;
+  bar.querySelector('.ai').append(nome);tw(nome);bar.classList.add('on');
   growIn();if(!matchMedia('(pointer:coarse)').matches)$('msgIn').focus();
 }
+async function sendAudio(f,text){
+  const destino=msgPath();
+  try{
+    const ext=(f.name.split('.').pop()||'').toLowerCase(),tipo=f.type||AUDIO_EXT[ext]||'audio/mpeg';
+    const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(new Blob([f],{type:tipo}))});
+    const dur=await new Promise(ok=>{const a=new Audio(),local=URL.createObjectURL(f),fim=d=>{URL.revokeObjectURL(local);ok(isFinite(d)?Math.max(1,Math.round(d)):1)};
+      a.onloadedmetadata=()=>fim(a.duration);a.onerror=()=>fim(1);a.src=local});
+    const id=push(ref(db,'images')).key;await set(ref(db,'images/'+id),url);
+    if(destino!==msgPath())return toast('Você mudou de conversa, o áudio não foi enviado.');
+    await post({aud:id,adur:dur,an:f.name.slice(0,80),...(text?{text,...mentionData(text)}:{})});
+  }catch(e){console.warn(e);toast('Não foi possível enviar o áudio. Confira se publicou as regras novas.')}
+}
+// arrastar arquivo para o chat
+const temArquivo=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+let arrasto=0;
+const soltouFora=()=>{arrasto=0;$('main').classList.remove('soltar')};
+document.addEventListener('dragover',e=>{if(temArquivo(e))e.preventDefault()}); // sem isso o navegador abre o arquivo
+document.addEventListener('drop',e=>{if(temArquivo(e))e.preventDefault();soltouFora()});
+document.addEventListener('dragend',soltouFora);
+$('main').addEventListener('dragenter',e=>{if(temArquivo(e)&&(cur.cid||cur.dm)){arrasto++;$('main').classList.add('soltar')}});
+$('main').addEventListener('dragleave',e=>{if(temArquivo(e)&&--arrasto<=0)soltouFora()});
+$('main').addEventListener('drop',e=>{if(!temArquivo(e))return;e.preventDefault();const f=e.dataTransfer.files;if(f.length>1)toast('Envie um arquivo por vez.');stageImage(f[0])});
 function clearPend(){
   if(pendImg){URL.revokeObjectURL(pendImg.url);pendImg=null}
   const bar=$('attbar');if(!bar)return;
-  bar.classList.remove('on');bar.querySelector('img').removeAttribute('src');
+  bar.classList.remove('on');bar.querySelector('img').removeAttribute('src');bar.querySelector('.anome')?.remove();
   $('form').classList.toggle('typing',!!$('msgIn').value.trim());
 }
 $('attX').onclick=clearPend;
 $('msgIn').onpaste=e=>{
-  const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));
+  const f=(e.clipboardData?.files||[])[0];
   if(f){e.preventDefault();stageImage(f)}
 };
 // menu do +: enviar arquivo / criar enquete
@@ -3738,12 +3774,29 @@ function waveOf(lv){
 }
 function stopRec(send){if(!rec)return;rec.send=send;if(rec.mr.state!=='inactive')rec.mr.stop()}
 $('micBtn').onclick=startRec;$('recX').onclick=()=>stopRec(false);$('recOk').onclick=()=>stopRec(true);
+// número fixo de cada mensagem de voz neste aparelho: mensagem-de-voz-1, -2...
+function numeroVoz(id){
+  let m={};try{m=JSON.parse(localStorage.getItem('cc_voz'))||{}}catch(e){}
+  if(!m[id]){m[id]=Object.keys(m).length+1;try{localStorage.setItem('cc_voz',JSON.stringify(m))}catch(e){}}
+  return m[id];
+}
+async function baixarAudio(m){
+  try{
+    const url=(await get(ref(db,'images/'+m.aud))).val();if(!url)return toast('Este áudio não existe mais.');
+    const tipo=/^data:audio\/([\w-]+)/.exec(url)?.[1]||'webm';
+    const ext={mpeg:'mp3',mp4:'m4a','x-m4a':'m4a','x-wav':'wav'}[tipo]||tipo;
+    const a=el('a');a.href=url;a.download=m.an?String(m.an).replace(/[\\/:*?"<>|]/g,'_'):'mensagem-de-voz-'+numeroVoz(m.aud)+'.'+ext;
+    document.body.append(a);a.click();a.remove();
+  }catch(e){console.warn(e);toast('Não foi possível baixar o áudio.')}
+}
 function audBox(m){
   const b=el('div','aud'),p=ib('ap','play'),bar=el('div','wv'),t=el('span','at2',fmtT(m.adur||0));
   const wv=String(m.awv||'').split(',').map(Number);
   for(let i=0;i<WN;i++){const x=el('i'),v=m.awv?Math.min(99,wv[i]||0):30;x.style.height=Math.max(10,v)+'%';bar.append(x)}
   const paint=f=>[...bar.children].forEach((x,i)=>x.classList.toggle('on',i<f*WN));
-  b.append(p,bar,t);let a=null;
+  const dl=ib('adl','download');dl.type='button';dl.title='Baixar áudio';dl.setAttribute('aria-label','Baixar áudio');dl.onclick=()=>baixarAudio(m);
+  if(m.an){b.classList.add('arq');b.append(el('small','anome',String(m.an)))}
+  b.append(p,bar,t,dl);let a=null;
   const total=()=>a&&isFinite(a.duration)?a.duration:(m.adur||1);
   const reset=()=>{p.innerHTML=ic('play');paint(0);t.textContent=fmtT(m.adur||0)};
   p.onclick=async()=>{
