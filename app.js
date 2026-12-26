@@ -3411,9 +3411,9 @@ function srvProfile(c,sid,aba){
     b.onclick=()=>{d.banner=i;[...bn.children].forEach((x,j)=>x.classList.toggle('on',j===i));pvDraw();dirty()};bn.append(b)});
   const trs=left.querySelector('.trs');
   d.traits.forEach((t,i)=>{
-    const r=el('div','tr'),e=document.createElement('input'),x=document.createElement('input');
-    e.className='te';e.maxLength=4;e.value=t.e;x.className='tt';x.maxLength=24;x.value=t.t;x.placeholder='Característica '+(i+1);
-    e.oninput=()=>{t.e=e.value||'😊';pvDraw();dirty()};x.oninput=()=>{t.t=x.value;pvDraw();dirty()};r.append(e,x);trs.append(r);
+    const r=el('div','tr'),e=el('button','te'),x=document.createElement('input');
+    e.type='button';e.textContent=t.e;e.title='Escolher emoji';e.setAttribute('aria-label','Escolher emoji da característica '+(i+1));tw(e);x.className='tt';x.maxLength=24;x.value=t.t;x.placeholder='Característica '+(i+1);
+    e.onclick=()=>escolherEmoji(e,c=>{t.e=c;e.textContent=c;tw(e);pvDraw();dirty()});x.oninput=()=>{t.t=x.value;pvDraw();dirty()};r.append(e,x);trs.append(r);
   });
   const tg=left.querySelector('.tgrow'),ti=document.createElement('input');
   ti.maxLength=4;ti.value=d.tag.t;ti.placeholder='TAG';
@@ -3448,7 +3448,7 @@ function srvProfile(c,sid,aba){
         let r=await shrink(iconFile,512,.8,false);if(r.url.length>380000)r=await shrink(iconFile,320,.7,false);if(r.url.length>400000)r=await shrink(iconFile,192,.6,false);
         icon=push(ref(db,'images')).key;await set(ref(db,'images/'+icon),r.url);imgCache[icon]=r.url;
       }
-      const traits=d.traits.filter(t=>t.t.trim()).map(t=>({e:(t.e||'😊').slice(0,4),t:t.t.trim().slice(0,24)}));
+      const traits=d.traits.filter(t=>t.t.trim()).map(t=>({e:(t.e||'😊').slice(0,16),t:t.t.trim().slice(0,24)}));
       await update(ref(db,'servers/'+sid),{name:name.slice(0,32),icon:icon||null,banner:d.banner,desc:d.desc.trim().slice(0,200)||null,traits:traits.length?traits:null,tag:d.tag.t?{t:d.tag.t,e:d.tag.e}:null});
       toast('Alterações salvas.');openServerSettings(sid,aba);
     }catch(e){console.error('[srvProfile] erro ao salvar:',e);
@@ -3543,6 +3543,42 @@ function drawEmoji(q){
   if(P.emos.length)grid('Recentes',P.emos.map(c=>[c,'']));
   for(const [n,l] of EMO)grid(n,l);
   tw(bd);
+}
+// lista de emojis flutuante, para campos fora da caixa de mensagem
+let popEmo=null;
+const fecharPopEmo=()=>{popEmo?.remove();popEmo=null};
+document.addEventListener('pointerdown',e=>{if(popEmo&&!popEmo.contains(e.target))fecharPopEmo()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&popEmo){e.stopPropagation();fecharPopEmo()}},true);
+window.addEventListener('resize',()=>{if(!isMob())fecharPopEmo()});
+function escolherEmoji(alvo,usar){
+  fecharPopEmo();
+  const p=el('div','emopop'),busca=el('input'),corpo=el('div','emolista'),abas=el('div','emoabas');
+  busca.type='search';busca.placeholder='Buscar emoji';busca.setAttribute('aria-label','Buscar emoji');p.append(busca,corpo,abas);
+  const grade=(titulo,lista)=>{
+    const h=el('h4','',titulo),g=el('div','emograde');
+    for(const e of lista){const b=el('button','',e[0]);b.type='button';b.title=e[1]||'';b.onclick=()=>{fecharPopEmo();usar(e[0])};g.append(b)}
+    corpo.append(h,g);return h;
+  };
+  const desenhar=()=>{
+    const q=norm(busca.value.trim());corpo.innerHTML='';corpo.scrollTop=0;abas.innerHTML='';
+    if(q){
+      const achados=EMO.flatMap(([,l])=>l).filter(e=>norm(e[1]+' '+e[2]).includes(q)).slice(0,200);
+      if(achados.length)grade('Resultados',achados);else corpo.append(el('p','','Nenhum emoji encontrado.'));
+    }else{
+      const rec=(P.emos||[]).filter(c=>!/^[<:]/.test(c));
+      if(rec.length)grade('Recentes',rec.map(c=>[c,'']));
+      for(const [nome,lista] of EMO){
+        const h=grade(nome,lista),a=el('button','',lista[0][0]);a.type='button';a.title=nome;
+        a.onclick=()=>h.scrollIntoView({block:'start'});abas.append(a);
+      }
+    }
+    tw(p);
+  };
+  busca.oninput=desenhar;document.body.append(p);popEmo=p;desenhar();
+  const r=alvo.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
+  p.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  p.style.top=Math.max(8,r.bottom+h+8<innerHeight?r.bottom+6:r.top-h-6)+'px';
+  if(!isMob())busca.focus();
 }
 function insertEmoji(c){
   const i=$('msgIn');if(i.disabled)return;
