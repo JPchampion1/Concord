@@ -1259,3 +1259,18 @@ button>img.emoji+b{margin-left:4px}
 .cmdtx small,.cmddono{color:var(--mut);font-size:12px}
 .cmdtx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cmddono{max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* cartão flutuante de servidor */
+.srvpop{position:fixed;z-index:60;width:min(304px,100vw - 16px);max-height:calc(100% - 16px);overflow-y:auto;border-radius:16px;box-shadow:0 12px 40px #000a}
+.srvpop .scard{width:100%;overflow:visible}
+.srvpop .sfaixa{border-radius:16px 16px 0 0}
+.scorpo h3 .stag{margin:0;vertical-align:middle;background:#ffffff1a;color:#f2f3f5}
+.sstats{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:2px;font-size:14px;color:#949ba4}
+.son::before,.stot::before{content:'';display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#80848e}
+.son::before{background:#23a55a}
+.scorpo p.sdesc{margin-top:10px;color:#dbdee1;overflow-wrap:anywhere}
+.scorpo .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.scorpo .chips span{padding:4px 10px;border:1px solid #3f4147;border-radius:999px;font-size:13px}
+.simg{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+.simg img{width:48px;height:48px;object-fit:contain}
+.scorpo .sjoin{width:100%;margin-top:14px;background:#248046;color:#fff}
