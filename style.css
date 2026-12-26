@@ -1289,6 +1289,4 @@ button>img.emoji+b{margin-left:4px}
 button.te{cursor:pointer}
 .tr button.te{border:0;background:none;color:var(--txt);padding:0}.tr button.te img{width:20px;height:20px;vertical-align:middle}
 
-/* chave desligada mais escura */
-.privrow input.chave:not(:checked){background:#1e1f22;box-shadow:inset 0 0 0 1px #4e5058}
-.privrow input.chave:not(:checked)::after{background:#80848e}
+.privprev{transition:filter .2s,opacity .2s}.privprev.off{filter:brightness(.55);opacity:.6}
