@@ -1292,10 +1292,17 @@ button.te{cursor:pointer}
 .privprev{transition:filter .2s,opacity .2s}.privprev.off{filter:brightness(.55);opacity:.6}
 
 /* anexos: arrastar, áudio e baixar */
-#main.soltar{position:relative}
-#main.soltar::after{content:'Solte o arquivo para enviar';position:absolute;inset:8px;z-index:8;display:grid;place-items:center;border:2px dashed var(--brand);border-radius:12px;background:#000c;color:#fff;font-weight:700;pointer-events:none}
 #attbar .anome{display:block;max-width:240px;padding:4px 16px 4px 4px;overflow-wrap:anywhere}
 .aud.arq{flex-wrap:wrap;border-radius:12px}.aud.arq .anome{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aud .adl{flex:none;width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--mut);cursor:pointer}
 .aud .adl:hover{color:var(--txt)}.aud .adl .i{width:18px;height:18px}
 .extemb[hidden]{display:none}
+
+/* tela de soltar arquivo */
+.soltar{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.85);pointer-events:none}
+.soltar-card{width:min(360px,100%);padding:10px;border-radius:12px;background:#5865f2;color:#fff;text-align:center;box-shadow:0 0 60px #5865f266}
+.soltar-card img{display:block;width:96px;height:96px;object-fit:contain;margin:-56px auto 0;filter:drop-shadow(0 6px 10px #0008)}
+.soltar-borda{padding:8px 16px 16px;border:2px dashed #ffffff80;border-radius:8px}
+.soltar-card h2{margin:4px 0 10px;font-size:20px;overflow-wrap:anywhere}
+.soltar-card p{margin:0;font-size:13px}
+.soltar-borda{margin-top:-4px}
