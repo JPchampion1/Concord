@@ -1387,29 +1387,61 @@ async function rodarComando(raw){
 }
 // lista de comandos que aparece ao digitar "/"
 const popCmd=el('div');popCmd.id='cmdpop';popCmd.hidden=true;$('form').append(popCmd);
-let cmdVez=0;
-function itemCmd(icone,nome,uso,desc,preencher){
-  const b=el('button'),t=el('span','cmdtx'),l=el('span');b.type='button';
-  l.append(el('b','','/'+nome+' '),el('span','cmduso',uso));t.append(l,el('small','',desc));b.append(icone,t);
-  b.onclick=()=>{const i=$('msgIn');i.value=preencher;i.focus();cmdPop()};
-  popCmd.append(b);popCmd.hidden=false;
+let cmdVez=0,cmdSel=0;
+const ARGS={kick:['usuario'],ban:['usuario','apagar'],timeout:['usuario','duração'],unban:['usuario']};
+const usos=()=>{try{return JSON.parse(localStorage.getItem('cc_cmds'))||{}}catch(e){return {}}};
+const usarCmd=n=>{const u=usos();u[n]=(u[n]||0)+1;try{localStorage.setItem('cc_cmds',JSON.stringify(u))}catch(e){}};
+const linhasCmd=()=>[...popCmd.querySelectorAll('.cmdrow')];
+function marcarCmd(i){
+  const l=linhasCmd();if(!l.length)return;
+  cmdSel=(i+l.length)%l.length;l.forEach((e,k)=>e.classList.toggle('on',k===cmdSel));l[cmdSel].scrollIntoView({block:'nearest'});
+}
+function linhaCmd(c){
+  const b=el('button','cmdrow'),t=el('span','cmdtx'),l=el('span','cmdl');b.type='button';
+  l.append(el('b','','/'+c.nome),...c.args.map(a=>el('span','cmdarg',a)));t.append(l,el('small','',c.desc));
+  b.append(c.icone(),t,el('span','cmddono',c.dono));
+  b.onclick=()=>{const i=$('msgIn');usarCmd(c.nome);i.value=c.preencher;i.focus();cmdPop()};
+  return b;
 }
 async function cmdPop(){
   const vez=++cmdVez,q=/^\/(\w*)$/.exec($('msgIn').value),sid=cur.sid;
   popCmd.innerHTML='';popCmd.hidden=true;
   if(!q||!sid||cur.dm)return;
-  const busca=q[1].toLowerCase();
-  for(const [n,[perm,uso,desc]] of Object.entries(COMANDOS))
-    if(n.startsWith(busca)&&permIn(sid,me.uid,perm))itemCmd(el('span','cmdic','/'),n,uso,desc,'/'+n+' @');
-  // comandos dos bots que estão no servidor
+  const busca=q[1].toLowerCase(),grupos=[];
   const bots=Object.entries((srvMeta[sid]||{}).members||{}).filter(([,v])=>v.bot);
   const dados=await Promise.all(bots.map(([id])=>get(ref(db,'bots/'+id)).then(r=>[id,r.val()]).catch(()=>[id,null])));
   if(vez!==cmdVez)return; // a pessoa já digitou outra coisa
-  for(const [id,bot] of dados)for(const n of Object.keys(bot?.cmds||{}).sort()){
-    if(!n.startsWith(busca)||COMANDOS[n])continue;
-    itemCmd(avatar(bot.name||'Bot',id),n,'',(bot.name||'Bot')+(bot.cmds[n].eph?' · só você vê a resposta':''),'/'+n);
+  for(const [id,bot] of dados){
+    const nome=bot?.name||'Bot',icone=()=>avatar(nome,id);
+    const itens=Object.keys(bot?.cmds||{}).filter(n=>n.startsWith(busca)&&!COMANDOS[n]).sort().map(n=>({nome:n,args:[],dono:nome,icone,preencher:'/'+n,
+      desc:bot.cmds[n].desc||(bot.cmds[n].eph?'Só você vê a resposta':'Comando do bot')}));
+    if(itens.length)grupos.push({nome,icone,itens});
   }
+  const barra=()=>el('span','cmdic','/');
+  const meus=Object.entries(COMANDOS).filter(([n,[perm]])=>n.startsWith(busca)&&permIn(sid,me.uid,perm))
+    .map(([n,[,,desc]])=>({nome:n,args:ARGS[n],dono:'Concord',icone:barra,desc,preencher:'/'+n+' @'}));
+  if(meus.length)grupos.push({nome:'Concord',icone:barra,itens:meus});
+  const u=usos(),freq=grupos.flatMap(g=>g.itens).filter(c=>u[c.nome]).sort((a,b)=>u[b.nome]-u[a.nome]).slice(0,5);
+  if(freq.length)grupos.unshift({nome:'Utilizados com frequência',icone:()=>el('span','cmdrel','🕘'),itens:freq});
+  if(!grupos.length)return;
+  const nav=el('div','cmdnav'),lista=el('div','cmdlist');
+  for(const g of grupos){
+    const sec=el('div'),h=el('h4'),ir=el('button');ir.type='button';ir.title=g.nome;ir.setAttribute('aria-label',g.nome);
+    h.append(g.icone(),el('span','',g.nome));sec.append(h,...g.itens.map(linhaCmd));lista.append(sec);
+    ir.append(g.icone());ir.onclick=()=>sec.scrollIntoView({block:'start'});nav.append(ir);
+  }
+  popCmd.append(nav,lista);popCmd.hidden=false;tw(popCmd);marcarCmd(0);
 }
+// setas escolhem, Tab ou Enter preenchem, Esc fecha
+$('form').addEventListener('keydown',e=>{
+  if(popCmd.hidden)return;
+  const linha=linhasCmd()[cmdSel];
+  if(e.key==='ArrowDown'||e.key==='ArrowUp')marcarCmd(cmdSel+(e.key==='ArrowDown'?1:-1));
+  else if(e.key==='Escape'){popCmd.hidden=true;cmdVez++}
+  else if((e.key==='Tab'||(e.key==='Enter'&&!e.shiftKey&&linha?.querySelector('b').textContent!==$('msgIn').value))&&linha)linha.click();
+  else return;
+  e.preventDefault();e.stopPropagation();
+},true);
 $('msgIn').addEventListener('input',cmdPop);
 
 function addMsg(m,quiet){
@@ -2141,9 +2173,9 @@ async function botCmdModal(id){
     <label class="lb" for="cp">Prefixo</label><input id="cp" maxlength="3" autocomplete="off" style="width:80px">
     <label class="lb" style="margin-top:16px">Comandos</label><div id="cl"></div>
     <label class="lb" style="margin-top:16px">Novo comando</label>
-    <input id="cn" maxlength="20" autocomplete="off" placeholder="nome (ex: regras)"><input id="cr" maxlength="1000" autocomplete="off" placeholder="resposta" style="margin-top:8px"><label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="ef" style="width:auto">Só quem usou o comando vê a resposta</label><div class="err"></div></div>
+    <input id="cn" maxlength="20" autocomplete="off" placeholder="nome (ex: regras)"><input id="cr" maxlength="1000" autocomplete="off" placeholder="resposta" style="margin-top:8px"><input id="ds" maxlength="100" placeholder="descrição (aparece na lista do /)" style="margin-top:8px"><label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="ef" style="width:auto">Só quem usou o comando vê a resposta</label><div class="err"></div></div>
     <div class="foot2"><button class="b2 lnk" id="cX">Fechar</button><button class="b2 pri" id="cAdd">Adicionar</button></div>`);
-  const cp=d.querySelector('#cp'),cl=d.querySelector('#cl'),cn=d.querySelector('#cn'),cr=d.querySelector('#cr'),ef=d.querySelector('#ef');
+  const cp=d.querySelector('#cp'),cl=d.querySelector('#cl'),cn=d.querySelector('#cn'),cr=d.querySelector('#cr'),ef=d.querySelector('#ef'),ds=d.querySelector('#ds');
   cp.value=prefix;
   cp.onchange=async()=>{
     const v=cp.value.trim();if(!v||/\s/.test(v)){cp.value=prefix;return say(d,'Prefixo de 1 a 3 caracteres, sem espaços.')}
@@ -2162,7 +2194,7 @@ async function botCmdModal(id){
     const n=cn.value.trim().toLowerCase().replace(/^[^a-z0-9]+/,''),r=cr.value.trim();
     if(!CMD_NAME.test(n))return say(d,'Nome do comando: letras minúsculas, números, - e _ (até 20).');
     if(!r)return say(d,'Escreva a resposta do comando.');
-    try{const novo={reply:r,...(ef.checked?{eph:true}:{})};await set(ref(db,'bots/'+id+'/cmds/'+n),novo);cmds[n]=novo;ef.checked=false;cn.value='';cr.value='';say(d,'');draw()}catch{say(d,'Não foi possível salvar o comando.')}
+    try{const novo={reply:r,...(ef.checked?{eph:true}:{}),...(ds.value.trim()?{desc:ds.value.trim()}:{})};await set(ref(db,'bots/'+id+'/cmds/'+n),novo);cmds[n]=novo;ef.checked=false;ds.value='';cn.value='';cr.value='';say(d,'');draw()}catch{say(d,'Não foi possível salvar o comando.')}
   };
   d.querySelector('#cAdd').onclick=add;d.querySelector('#cX').onclick=closeModal;enter(cr,add);
   draw();showModal(d);
