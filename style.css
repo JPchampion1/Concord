@@ -1235,16 +1235,27 @@ button>img.emoji+b{margin-left:4px}
 .adm-t [hidden]{display:none}
 
 /* comandos e mensagens efêmeras */
-#cmdpop{position:absolute;left:8px;right:8px;bottom:100%;z-index:6;display:flex;flex-direction:column;padding:6px;border-radius:8px;background:var(--bg2);box-shadow:0 8px 24px #0006}
-#cmdpop[hidden]{display:none}
-#cmdpop button{padding:8px 10px;border:0;border-radius:6px;background:none;color:var(--txt);text-align:left;cursor:pointer}
-#cmdpop button:hover,#cmdpop button:focus-visible{background:var(--hov)}
-#cmdpop span{color:var(--mut)}#cmdpop small{display:block;color:var(--mut)}
 #form{position:relative}
 .m.eph{background:color-mix(in srgb,var(--brand) 10%,transparent)}
 .ephpe{display:block;margin-top:4px;color:var(--mut)}
-#cmdpop{max-height:320px;overflow-y:auto}
-#cmdpop button{display:flex;flex:none;align-items:center;gap:12px}
-#cmdpop .cmdic,#cmdpop .av{flex:none;width:32px;height:32px;border-radius:8px;font-size:14px}
-#cmdpop .cmdic{display:grid;place-items:center;background:#80848e;color:#111;font:800 18px sans-serif}
-#cmdpop .cmdtx{min-width:0;color:var(--txt)}
+
+/* lista de comandos */
+#cmdpop{position:absolute;left:8px;right:8px;bottom:100%;z-index:6;display:flex;height:min(400px,50vh);overflow:hidden;border:1px solid #8883;border-radius:8px;background:var(--bg2);box-shadow:0 8px 24px #0006;text-align:left}
+#cmdpop[hidden]{display:none}
+#cmdpop button{border:0;background:none;color:var(--txt);cursor:pointer}
+.cmdnav{display:flex;flex-direction:column;gap:6px;flex:none;width:48px;padding:8px;overflow-y:auto;background:#0003}
+.cmdnav button{flex:none;width:32px;height:32px;padding:0}
+.cmdlist{flex:1;min-width:0;overflow-y:auto;padding:0 8px 8px}
+.cmdlist h4{display:flex;align-items:center;gap:8px;margin:0;padding:10px 8px 6px;font-size:14px}
+.cmdlist h4 .av,.cmdlist h4 .cmdic,.cmdlist h4 .cmdrel{width:18px;height:18px;font-size:11px}
+#cmdpop .cmdrow{display:flex;width:100%;align-items:center;gap:14px;padding:8px;border-radius:8px;text-align:left}
+#cmdpop .cmdrow:hover,#cmdpop .cmdrow.on{background:var(--hov)}
+#cmdpop .av,#cmdpop .cmdic,.cmdrel{flex:none;width:32px;height:32px;border-radius:50%}
+.cmdic,.cmdrel{display:grid;place-items:center}
+.cmdic{background:#80848e;color:#111;border-radius:6px!important;font:800 18px sans-serif}
+.cmdtx{flex:1;min-width:0}
+.cmdl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.cmdarg{padding:1px 8px;border-radius:4px;background:#8882;font-size:13px}
+.cmdtx small,.cmddono{color:var(--mut);font-size:12px}
+.cmdtx small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmddono{max-width:30%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
