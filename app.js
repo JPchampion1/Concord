@@ -1597,14 +1597,31 @@ async function sendAudio(f,text){
 }
 // arrastar arquivo para o chat
 const temArquivo=e=>[...(e.dataTransfer?.types||[])].includes('Files');
-let arrasto=0;
-const soltouFora=()=>{arrasto=0;$('main').classList.remove('soltar')};
+// a tela toda escurece e o cartão aparece no meio; soltar com Shift envia direto
+let arrasto=0,telaSoltar=null;
+const podeSoltar=()=>!!(cur.cid||cur.dm)&&!$('msgIn').disabled&&!$('app').inert&&S.classList.contains('hidden')&&ov.classList.contains('hidden');
+const soltouFora=()=>{arrasto=0;telaSoltar?.remove();telaSoltar=null};
+function mostrarSoltar(){
+  if(telaSoltar)return;
+  const nome=cur.dm?'@'+$('chtitle').textContent.trim().replace(/^@/,''):'#'+(lastChs[cur.cid]?.name||'canal');
+  const t=el('div','soltar'),c=el('div','soltar-card'),borda=el('div','soltar-borda'),ico=new Image();
+  ico.src='assets/favicon.png?v=3';ico.alt='';
+  borda.append(el('h2','','Enviar para '+nome),el('p','','Você pode adicionar um comentário antes de enviar.'),el('p','','Segure Shift ao soltar para enviar direto.'));
+  c.append(ico,borda);t.append(c);document.body.append(t);telaSoltar=t;tw(t);
+}
+document.addEventListener('dragenter',e=>{if(!temArquivo(e))return;arrasto++;if(podeSoltar())mostrarSoltar()});
 document.addEventListener('dragover',e=>{if(temArquivo(e))e.preventDefault()}); // sem isso o navegador abre o arquivo
-document.addEventListener('drop',e=>{if(temArquivo(e))e.preventDefault();soltouFora()});
+document.addEventListener('dragleave',e=>{if(temArquivo(e)&&--arrasto<=0)soltouFora()});
 document.addEventListener('dragend',soltouFora);
-$('main').addEventListener('dragenter',e=>{if(temArquivo(e)&&(cur.cid||cur.dm)){arrasto++;$('main').classList.add('soltar')}});
-$('main').addEventListener('dragleave',e=>{if(temArquivo(e)&&--arrasto<=0)soltouFora()});
-$('main').addEventListener('drop',e=>{if(!temArquivo(e))return;e.preventDefault();const f=e.dataTransfer.files;if(f.length>1)toast('Envie um arquivo por vez.');stageImage(f[0])});
+document.addEventListener('drop',e=>{
+  if(!temArquivo(e))return;
+  e.preventDefault();soltouFora();
+  if(!podeSoltar())return;
+  const f=e.dataTransfer.files;if(!f.length)return;
+  if(f.length>1)toast('Envie um arquivo por vez.');
+  clearPend();stageImage(f[0]);
+  if(e.shiftKey&&pendImg)$('form').requestSubmit();
+});
 function clearPend(){
   if(pendImg){URL.revokeObjectURL(pendImg.url);pendImg=null}
   const bar=$('attbar');if(!bar)return;
