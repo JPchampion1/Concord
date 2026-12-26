@@ -3379,7 +3379,8 @@ function srvProfile(c,sid,aba){
     topo.append(el('span','','Perfil privado'),ck);
     txt.append(topo,el('div','sub','Quando ativado, apenas membros do servidor podem ver o conteúdo do perfil. Não-membros não poderão ver esse conteúdo a menos que tenham um convite.'));
     const prev=el('div');
-    const pinta=()=>prev.replaceChildren(cartaoSrv(sid,ck.checked?null:srvMeta[sid]));
+    prev.className='privprev';
+    const pinta=()=>{prev.replaceChildren(cartaoSrv(sid,null));prev.classList.toggle('off',!ck.checked)}; // apagado quando o perfil não é privado
     pinta();blk.append(txt,prev);left.append(blk);
     if(m.public===true)convitePublico(sid,true).catch(e=>console.warn(e));
     ck.onchange=async()=>{
