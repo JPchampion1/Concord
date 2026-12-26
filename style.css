@@ -1298,3 +1298,4 @@ button.te{cursor:pointer}
 .aud.arq{flex-wrap:wrap;border-radius:12px}.aud.arq .anome{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aud .adl{flex:none;width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--mut);cursor:pointer}
 .aud .adl:hover{color:var(--txt)}.aud .adl .i{width:18px;height:18px}
+.extemb[hidden]{display:none}
